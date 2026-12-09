@@ -6,6 +6,7 @@ authors:
   - given-names: "Pradeep Prakash"
     family-names: "Borate"
     affiliation: "Independent Researcher"
+doi: "10.5281/zenodo.25026136"
 repository-code: "https://github.com/polynomialconsultant/binview"
 url: "https://polynomialconsultant.github.io/binview/"
 license: MIT
