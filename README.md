@@ -1,6 +1,6 @@
 # BinView
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25026136.svg)](https://doi.org/10.5281/zenodo.25026136)
+[![Software DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25026136.svg)](https://doi.org/10.5281/zenodo.25026136) [![Preprint DOI](https://img.shields.io/badge/preprint-10.5281%2Fzenodo.25026660-blue)](https://doi.org/10.5281/zenodo.25026660)
 
 **An LS-DYNA post-processor in a single HTML file.** It plots `binout` time histories, shows `d3plot`
 results in 3D and writes reports in HTML or PowerPoint. It runs offline in any current browser, and
@@ -101,6 +101,10 @@ If BinView helps your work, please cite it. GitHub's **Cite this repository** bu
 gives APA and BibTeX entries, and each release is archived on Zenodo with its own DOI.
 
 > Borate, P. P. *BinView: a dependency-free, browser-based post-processor for LS-DYNA binout and d3plot results* (software). Zenodo. https://doi.org/10.5281/zenodo.25026136
+
+The design and verification are described in a preprint:
+
+> Borate, P. P. (2026). *BinView: a dependency-free, browser-based post-processor for LS-DYNA binout and d3plot results* (preprint). Zenodo. https://doi.org/10.5281/zenodo.25026660
 
 ## Credits
 
