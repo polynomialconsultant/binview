@@ -93,6 +93,13 @@ Current Chrome, Edge, Firefox and Safari. The d3plot view needs WebGL2, and Powe
 - **PowerPoint:** output is checked with python-pptx and LibreOffice. Please report anything PowerPoint itself complains about.
 - **Sessions:** d3plot views, measurements and notes are not yet saved in session files.
 
+## Citing BinView
+
+If BinView helps your work, please cite it. GitHub's **Cite this repository** button (from [CITATION.cff](CITATION.cff))
+gives APA and BibTeX entries, and each release is archived on Zenodo with its own DOI.
+
+> Borate, P. P. *BinView: a dependency-free, browser-based post-processor for LS-DYNA binout and d3plot results* (software). https://github.com/polynomialconsultant/binview
+
 ## Credits
 
 - **Test sample:** the public LS-DYNA sample model and binout used for testing come from

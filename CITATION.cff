@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use BinView in your work, please cite it using the metadata below."
+title: "BinView: a dependency-free, browser-based post-processor for LS-DYNA binout and d3plot results"
+type: software
+authors:
+  - given-names: "Pradeep Prakash"
+    family-names: "Borate"
+repository-code: "https://github.com/polynomialconsultant/binview"
+url: "https://polynomialconsultant.github.io/binview/"
+license: MIT
+version: "2.1.0"
+date-released: "2026-12-09"
+keywords:
+  - LS-DYNA
+  - d3plot
+  - binout
+  - post-processing
+  - crash simulation
+  - finite element analysis
+  - WebGL
+abstract: >-
+  Single-file, dependency-free HTML post-processor for LS-DYNA binout and d3plot
+  results: plotting, SAE J211 filtering, curve math with unit tracking, crush
+  metrics, model checks, a WebGL2 d3plot viewer with multi-run comparison, and
+  HTML/PowerPoint reports. All files are read locally in the browser.
