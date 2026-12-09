@@ -102,5 +102,4 @@ Current Chrome, Edge, Firefox and Safari. The d3plot view needs WebGL2, and Powe
 
 ## Licence
 
-No licence has been chosen yet, so all rights are reserved by the author. Add a `LICENSE` file (for example MIT) before
-inviting others to reuse the code.
+[MIT](LICENSE). The software is provided as is, without warranty. Check results against your usual post-processor before relying on them.

@@ -9,7 +9,7 @@ BinView is a static page, so GitHub Pages can serve it directly from this reposi
 3. After a minute, the app is at `https://<user>.github.io/<repository>/`, for example
    `https://polynomialconsultant.github.io/binview/`.
 
-`index.html` at the root is the app. `.nojekyll` tells Pages to serve the files as they are.
+The live app: **https://polynomialconsultant.github.io/binview/**. `index.html` at the root is the app. `.nojekyll` tells Pages to serve the files as they are.
 
 ## Public or private
 
