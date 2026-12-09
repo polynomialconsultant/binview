@@ -1,0 +1,38 @@
+# Changelog
+
+## 2.1 – d3plot (Nov 2026)
+
+- **d3plot reader** written from the LS-DYNA database manual: single and double precision, solids, thick shells, beams,
+  shells, rigid shells, user IDs, part titles, element and node deletion, families. States are read on demand.
+- **WebGL2 viewer** with fringes for displacement, velocity, acceleration, von Mises, pressure, principal and component
+  stresses, plastic strain, thickness, thickness change and beam axial force. Shell layer choice, deformation scale and animation.
+- **Comparing runs:** 1, 2 or 4 views with linked camera, time (matched by time) and colour range (in SI).
+- **Fringe dialog:** automatic per state or over all states, locked or manual range; bands; 8 colour maps plus custom; colours above and below the range;
+  number format; background.
+- **CAE-style navigation:** rotation centre at a picked node, pan, zoom at the cursor, box zoom, spin; LS-PrePost, HyperView
+  and ANSA/META mouse bindings.
+- **Clean D3plot layout:** a single top bar, an icon tool strip, and a model panel with Parts, Measure and Probe tabs; BinView's side panes
+  hide automatically in this tab.
+- **Parts:** show, hide, isolate, colour, transparency (selected or others) and filters by ID range or name.
+- **Measurements:** probe with element and node time histories, coordinates, distance and angle plotted against time, and notes on the model.
+- **2D plots:** notes; optional supplier and customer logos on plots, views and exports.
+- **Settings → Remove saved logos.** No logos are built in.
+
+## 2.0 – new interface and PowerPoint (Nov 2026)
+
+- **Dark and light interface:** project explorer, entity browser, value strip, fold-away right pane, accents.
+- **Plot size:** fill space, 16:9, 4:3 or square, always fitted; collapsible panes and toolbar; focus mode.
+- **PowerPoint export** built on your template, with slide size, masters, layouts, theme and media copied byte for byte, and a built-in
+  16:9 template.
+- **Default units:** model kg · mm · ms, display kN · mm · ms · kg.
+
+## 1.x – binout post-processor (Nov 2026)
+
+- **binout (LSDA) reader** with no dependencies; multi-file runs; several runs.
+- **Units** per run with SI internally; display units per axis.
+- **Filters:** CFC (SAE J211) with automatic time units, Butterworth, moving average.
+- **Math:** cross-plot, F–d integrated to energy on the second axis, crush metrics.
+- **Insights:** automatic model checks.
+- **Plot editing:** axis ranges by double-click, draggable legend, line styles.
+- **HTML reports:** project title, author, date and time stamp, logos, PowerPoint template look, attachments (HTML animations, GIF, MP4).
+- **Python version** (numpy + PySide6 + matplotlib) with the same numbers.

@@ -1,0 +1,122 @@
+# Architecture and file formats
+
+BinView is plain JavaScript (ES2020) with no libraries. Each module is a self-contained global (an IIFE), and
+`web/build.py` inlines them, in dependency order, into one HTML page.
+
+```
+web/
+  units.js        BVUnits    unit systems, dimensions, display-unit catalogue
+  core.js         BV         binout (LSDA) reader, Curve, filters, math, statistics, insights, CSV
+  plot.js         BVPlot     canvas plotter: two y-axes, units, legend, tips, notes, logos, time colour
+  template.js     BVTemplate PowerPoint template reader (theme, fonts, slide size, master graphics)
+  pptx.js         BVPptx     zip reader/writer and PowerPoint report writer
+  report.js       BVReport   HTML report renderer (document / slides / present)
+  modelview.js    BVModel    nodout point-cloud view (Model View tab)
+  d3plot.js       BVD3       d3plot reader and display-mesh builder
+  d3view.js       BVD3View   WebGL2 viewer: fringes, colour maps, navigation, picking, overlay
+  app.js          BVApp      the user interface: state, explorer, pages, panels, d3plot tab, report tab
+  index.src.html             layout, styles and icons, with /*@TAG@*/ slots for the modules
+  default_template.pptx      built-in 16:9 PowerPoint template (tools/make_default_template.py)
+  build.py                   → index.html and dist/binview.html
+```
+
+## Data model
+
+- **Curve:** `x`, `y` (Float64Array, **SI**) plus an optional `t` (time of each point, kept through cross-plots), the
+  dimension exponents `xdim` and `ydim` as `[M, L, T]`, the quantity names `xq` and `yq`, `source`, and an operation `history`.
+  Integrating adds the x dimension and differentiating subtracts it, so ∫F dx is recognised as energy.
+- **Run** (binout): an opened `Binout` with the model unit system, its insight cards and part names.
+- **Page → panels → curves:** each panel owns a `Plot`, the per-curve colour, style and axis, unit choices, notes and the legend position.
+- **d3plot view:** `{ d (D3plot), mesh, system }` per opened family; up to four `D3View`s, each showing one family.
+
+Unit handling: `BVUnits.toSI(system, dim)` gives the factor from model units to SI for any dimension, and display units
+are `[name, factor-to-SI]` pairs picked per axis from a preset.
+
+## binout (LSDA) reader
+
+LSDA files start with an 8-byte header that gives the length, offset, command and type sizes, followed by length-prefixed records.
+
+- **CD (2):** change directory; it builds the branch path (`/glstat`, `/ncforc/slave_1/d000123`).
+- **DATA (3):** a typed array with a name, stored in a directory.
+
+Each database branch holds `metadata` (ids, titles, units) and one `dNNNNNN` directory per output state.
+`Binout.open` scans only record headers, using `File.slice` so nothing is read into memory up front, and builds an index:
+branch → variable → list of `(file, offset, length, type)`. `read(branch, var)` then reads only those slices and
+returns `{ nrow (states), ncol (entities), data }`. Multi-file runs (`binout0000`, `binout0001` …) are merged by name order.
+
+## d3plot reader
+
+The d3plot is a word-addressed binary (4- or 8-byte words), described in the LS-DYNA Database Manual.
+
+1. **Control section:** 64 words plus `EXTRA` words. Word size is detected from the file-type word (1, 5, 11 or +1000).
+   Flags are derived from `NDIM` (material types, rigid road, rigid bodies), `MAXINT` (layers and element or node
+   deletion), `IOSHL` (stress, plastic strain, resultants, thickness and energy) and `IDTDT` (strain tensor and others).
+2. **Optional sections**, skipped by size: material types (rigid parts), ALE materials, SPH flags, airbag particle header.
+3. **Geometry:** coordinates, then solids (8 nodes + material), thick shells (8 + 1), beams (5 + 1) and shells (4 + 1).
+4. **Arbitrary numbering:** user node, element and part IDs.
+5. **Rigid bodies, SPH node lists, airbag geometry, rigid road surfaces, extra higher-order connectivity:** skipped by size.
+6. **Titles** after the end-of-file marker (types 90000 to 90100): part titles, keyed by part ID or internal number.
+7. **States:** the state size is computed from the header. Each state holds:
+   - time and global variables;
+   - nodal coordinates, temperatures, velocity and acceleration;
+   - solid, thick-shell, beam and shell variables (rigid shells have no row);
+   - deletion flags, SPH, airbag, road and rigid-body data.
+
+   States are counted per file from the last non-zero byte, as lasso-python does, and their times are read one word each.
+
+Results are computed on demand per state in chunks of about 8 M words, and an LRU cache keeps about 750 MB of coordinates
+and scalars. Element scalars come out in render order: solids, thick shells, shells, beams. Shell layers follow
+LS-DYNA's mid / inner / outer order when `MAXINT = 3`.
+
+The **display mesh** (`buildMesh`) is built once:
+- shells become 1–2 triangles;
+- solids and thick shells contribute only their outer faces, found with an open-addressing hash of sorted face nodes;
+- tetras and degenerate hexas are handled;
+- edges are de-duplicated;
+- beams become lines.
+
+Every vertex stores `(node index, element index)`.
+
+## WebGL viewer
+
+- **Data in textures:**
+  - Node positions (base and current) live in RGBA32F textures; node results go in the alpha channel.
+  - Element value, visibility and part index live in another RGBA32F texture.
+  - Part colour and opacity are in an RGBA8 texture, and the colour map is a 256×1 texture.
+  - Changing state or result only uploads textures; the vertex buffers never change.
+- **Shading:** a flat headlight from screen-space derivatives (`dFdx`/`dFdy`). Banded or smooth fringes, and special colours
+  for values out of range and for no value.
+- **Passes:**
+  - opaque surfaces with polygon offset, then beams and edges;
+  - transparent parts blended without writing depth;
+  - for picking, the element index is encoded into an RGBA8 framebuffer.
+- **Camera:** orthographic. `MV = T(pan) · R · T(−centre)`. Setting the rotation centre moves the centre and adjusts the pan, so
+  the picture stays still. Zoom at the cursor and box zoom adjust the pan in view units.
+- **Overlay:** a 2D canvas on top draws the title, legend, logos, triad, probe marker, rotation centre, box and the app's
+  measurements and notes, which can be dragged.
+
+## PowerPoint writer
+
+`pptx.js` reads the template zip's central directory and keeps every entry's **compressed bytes** with its CRC and size.
+It then writes a new zip in which:
+- every template part is copied unchanged, except `[Content_Types].xml`, `ppt/presentation.xml` and its relationships,
+  `docProps/core.xml` and `docProps/app.xml`, which are rewritten;
+- the template's slides, notes, comments and media used only by them are removed;
+- new slides use the template's Title and Title-and-Content layouts: title, subtitle, date, footer and slide-number
+  placeholders; pictures sized to the layout's content placeholder; native `a:tbl` tables; and MP4 video with the
+  `p14:media` extension and a poster frame.
+
+New parts are compressed with `CompressionStream('deflate-raw')`. A `.potx` content type is changed to a presentation.
+
+## HTML report
+
+`report.js` produces one HTML string: plot images rendered offscreen at high resolution, tables, model checks,
+measurements and attachments as data URLs. HTML animations are embedded with `iframe srcdoc`. In slides mode, the
+template's colours, fonts, background, master pictures and bands are reproduced in CSS, and a safe area keeps content
+clear of them.
+
+## Privacy
+
+There is no network code. Files are opened with `<input type=file>` or drag and drop and read with `File.slice`. Settings,
+the project title and author, and logos are kept in `localStorage` on the user's computer. Browser tests confirm that no
+requests leave the page.

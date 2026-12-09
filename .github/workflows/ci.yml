@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  web:
+    name: HTML app – build and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build index.html and dist/binview.html
+        run: python web/build.py
+      - name: The committed build is up to date
+        run: git diff --exit-code -- index.html dist/binview.html || (echo "::error::Run 'python web/build.py' and commit index.html and dist/binview.html" && exit 1)
+
+      - name: Get the public LS-DYNA sample (github.com/saudbinayed/binout, MIT)
+        run: git clone --depth 1 https://github.com/saudbinayed/binout.git sample
+
+      - name: binout reader, units, filters, math, insights
+        run: node tests/test_core.js sample/LS-DYNA-sample/binout
+
+      - name: Make d3plot test files with lasso-python (test oracle only)
+        run: |
+          pip install "lasso-python==2.0.4"
+          python tests/make_d3_fixtures.py sample/LS-DYNA-sample fixtures
+          python tests/make_double.py fixtures/B fixtures/B64
+          python tests/make_d3_refs.py fixtures/A fixtures/A_family fixtures/B fixtures/C
+          cp fixtures/B.ref.json fixtures/B64.ref.json
+      - name: d3plot reader against lasso-python
+        run: node tests/test_d3.js fixtures/A fixtures/A_family fixtures/B fixtures/C fixtures/B64
+
+  python:
+    name: Python version – tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: git clone --depth 1 https://github.com/saudbinayed/binout.git ../sample
+      - run: |
+          sudo apt-get update && sudo apt-get install -y libegl1 libxkbcommon0 libgl1
+          pip install -r requirements.txt pytest
+      - run: python -m pytest -q tests
+        env:
+          BINOUT_SAMPLE: ../sample/LS-DYNA-sample/binout
+          QT_QPA_PLATFORM: offscreen

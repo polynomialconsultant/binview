@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BinView – LS-DYNA Result Viewer</title>
+<style>
+/* ------------------------------------------------------------------ theme */
+:root, body.theme-dark {
+  --bg: #0a1220; --chrome: #0e1828; --panel: #121e31; --panel2: #18263d; --hover: #1d2d48; --line: #233350; --line2: #2c3f60;
+  --fg: #e6edf7; --fg2: #c3cede; --mute: #8d9bb3; --input: #0f1a2c;
+  --ok: #22c55e; --warn: #f59e0b; --bad: #ef4444; --info: #38bdf8;
+  --shadow: 0 2px 10px rgba(0,0,0,.35);
+  color-scheme: dark;
+}
+body.theme-light {
+  --bg: #e9eef5; --chrome: #ffffff; --panel: #ffffff; --panel2: #f3f6fa; --hover: #e8eef7; --line: #d9e1ec; --line2: #c8d3e2;
+  --fg: #142033; --fg2: #33435c; --mute: #64748b; --input: #ffffff;
+  --shadow: 0 1px 6px rgba(15,30,60,.08);
+  color-scheme: light;
+}
+body.accent-blue  { --acc: #1e88e5; --acc2: #42a5f5; --acc-fg: #ffffff; --acc-soft: rgba(30,136,229,.16); }
+body.accent-green { --acc: #8cbd22; --acc2: #a2d03a; --acc-fg: #10210a; --acc-soft: rgba(140,189,34,.18); }
+body.accent-teal  { --acc: #14b8a6; --acc2: #2dd4bf; --acc-fg: #042f2e; --acc-soft: rgba(20,184,166,.18); }
+body.accent-orange{ --acc: #f97316; --acc2: #fb923c; --acc-fg: #1f0d02; --acc-soft: rgba(249,115,22,.18); }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font: 13px/1.35 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; background: var(--bg); color: var(--fg);
+  display: grid; grid-template-rows: 64px 1fr 28px; overflow: hidden; }
+button, select, input { font: inherit; color: inherit; }
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+input:not([type=checkbox]):not([type=color]):not([type=range]):not([type=radio]), select {
+  background: var(--input); border: 1px solid var(--line2); border-radius: 6px; padding: 5px 8px; width: 100%; color: var(--fg); }
+input:focus, select:focus { outline: 2px solid var(--acc-soft); border-color: var(--acc); }
+input[type=checkbox], input[type=radio], input[type=range] { accent-color: var(--acc); }
+::-webkit-scrollbar { width: 10px; height: 10px; } ::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+.muted { color: var(--mute); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--line2);
+  background: var(--panel2); color: var(--fg); font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .12s, border-color .12s, transform .08s; }
+.btn:hover { border-color: var(--acc); background: var(--hover); }
+.btn:active { transform: translateY(1px); }
+.btn.primary { background: var(--acc); border-color: var(--acc); color: var(--acc-fg); }
+.btn.primary:hover { background: var(--acc2); }
+.btn.danger { color: var(--bad); }
+.btn.sm { padding: 4px 10px; font-size: 12px; }
+.btn.full { width: 100%; }
+
+/* ----------------------------------------------------------------- ribbon */
+header.ribbon { display: flex; align-items: stretch; gap: 4px; padding: 0 12px; background: var(--chrome); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 10px; padding-right: 22px; min-width: 230px; }
+.brand svg { width: 38px; height: 38px; }
+.brand b { display: block; font-size: 20px; letter-spacing: .2px; }
+.brand small { color: var(--mute); font-size: 11.5px; }
+.rbgrp { display: flex; align-items: center; gap: 2px; }
+.rb { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 70px; height: 54px; padding: 0 10px;
+  border: 0; border-radius: 6px; background: none; color: var(--fg2); cursor: pointer; font-size: 12.5px; }
+.rb svg.i { width: 22px; height: 22px; }
+.rb:hover { background: var(--hover); color: var(--fg); }
+.rbsep { width: 1px; background: var(--line); margin: 12px 8px; }
+.split { position: relative; display: flex; align-items: center; }
+.split .rb.main { background: var(--acc); color: var(--acc-fg); border-radius: 6px 0 0 6px; min-width: 84px; }
+.split .rb.caret { min-width: 22px; padding: 0 4px; background: var(--acc); color: var(--acc-fg); border-radius: 0 6px 6px 0; border-left: 1px solid rgba(0,0,0,.18); }
+.split .rb.main:hover, .split .rb.caret:hover { background: var(--acc2); }
+.menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 60; min-width: 220px; background: var(--panel); border: 1px solid var(--line2); border-radius: 8px; box-shadow: var(--shadow); padding: 4px; }
+.menu[hidden] { display: none; }
+.menu button { display: flex; width: 100%; align-items: center; gap: 10px; border: 0; background: none; padding: 8px 10px; border-radius: 6px; cursor: pointer; text-align: left; color: var(--fg); }
+.menu button:hover { background: var(--hover); }
+.menu button small { margin-left: auto; color: var(--mute); }
+.ribbon .spacer { flex: 1; }
+#projchip { align-self: center; display: flex; align-items: center; gap: 8px; height: 38px; padding: 4px 12px; border: 1px dashed var(--line2); border-radius: 8px; background: none; cursor: pointer; max-width: 320px; font-weight: 600; }
+#projchip:hover { border-color: var(--acc); }
+#projchip img { height: 26px; max-width: 80px; object-fit: contain; background: #fff; border-radius: 4px; padding: 1px 3px; }
+#projchip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ready { align-self: center; width: 220px; margin-left: 12px; }
+.ready .rl { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 6px; }
+.ready .rl svg { color: var(--ok); }
+.ready.busy .rl svg { color: var(--warn); animation: spin 1.2s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.pbar { height: 4px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.pbar i { display: block; height: 100%; width: 100%; background: var(--ok); transition: width .2s; }
+.ready.busy .pbar i { background: var(--acc); }
+
+/* ------------------------------------------------------------------ main */
+main { display: grid; grid-template-columns: 268px 1fr 320px; gap: 6px; padding: 6px; min-height: 0; }
+body.hide-left main { grid-template-columns: 0 1fr 320px; } body.hide-right main { grid-template-columns: 268px 1fr 0; }
+body.hide-left.hide-right main, body.focus main { grid-template-columns: 0 1fr 0; }
+#left { grid-column: 1; } #center { grid-column: 2; } #right { grid-column: 3; }
+body.hide-left #left, body.hide-right #right, body.focus #left, body.focus #right { display: none; }
+body > header { grid-row: 1; } body > main { grid-row: 2; } body > footer { grid-row: 3; }
+body.focus { grid-template-rows: 0 1fr 28px; } body.focus > header { display: none; }
+body.focus .kpis { display: none !important; }
+.pane { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.ph { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--line); font-size: 15px; }
+.ph b { flex: 1; font-weight: 650; }
+.ph .cnt { color: var(--mute); font-size: 12px; }
+#left { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+#explorer { flex: 3 1 0; } #entities { flex: 2 1 0; }
+
+/* tree */
+#tree { flex: 1; overflow: auto; padding: 4px 0; user-select: none; }
+.tn { display: flex; align-items: center; gap: 7px; padding: 4px 10px 4px calc(10px + var(--d, 0) * 16px); cursor: pointer; white-space: nowrap; color: var(--fg2); }
+.tn:hover { background: var(--hover); color: var(--fg); }
+.tn.on { background: var(--acc-soft); color: var(--fg); box-shadow: inset 3px 0 0 var(--acc); }
+.tn .chev { width: 12px; color: var(--mute); text-align: center; font-size: 10px; flex: none; }
+.tn svg.i { width: 16px; height: 16px; color: var(--mute); }
+.tn.grp > svg.i { color: #f5b942; }
+.tn.leaf > svg.i { color: var(--acc2); }
+.tn .lbl { overflow: hidden; text-overflow: ellipsis; }
+.tn .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--mute); flex: none; }
+.tn .dot.on { background: var(--ok); box-shadow: 0 0 0 3px rgba(34,197,94,.18); }
+.tn .x { margin-left: auto; border: 0; background: none; color: var(--mute); cursor: pointer; visibility: hidden; padding: 0 2px; }
+.tn:hover .x { visibility: visible; }
+.tn .tag { margin-left: auto; color: var(--mute); font-size: 11px; }
+.tn.run { font-weight: 650; color: var(--fg); }
+.tree-empty { color: var(--mute); padding: 16px; line-height: 1.6; }
+
+/* entity browser */
+.eb-comp { padding: 7px 12px; color: var(--mute); font-size: 12px; border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eb-comp b { color: var(--fg); }
+.search { display: flex; align-items: center; gap: 6px; margin: 8px 10px; padding: 0 8px; border: 1px solid var(--line2); border-radius: 6px; background: var(--input); }
+.search input { border: 0 !important; background: none !important; outline: none !important; padding: 6px 0 !important; }
+.search svg.i { width: 15px; height: 15px; color: var(--mute); }
+#ents { flex: 1; overflow: auto; user-select: none; }
+.er { display: flex; align-items: center; gap: 8px; padding: 4px 12px; cursor: pointer; white-space: nowrap; color: var(--fg2); }
+.er:hover { background: var(--hover); }
+.er.on { background: var(--acc-soft); color: var(--fg); }
+.er svg.i { width: 15px; height: 15px; color: var(--acc2); }
+.er .id { font-variant-numeric: tabular-nums; }
+.er .nm { color: var(--mute); overflow: hidden; text-overflow: ellipsis; }
+.eb-foot { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line); }
+.eb-foot label { flex: 1; color: var(--mute); display: flex; gap: 6px; align-items: center; }
+
+/* --------------------------------------------------------------- centre */
+#center { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#tabs { display: flex; align-items: flex-end; gap: 2px; padding: 0 4px; height: 40px; overflow-x: auto; flex: none; }
+.tab { display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px; border-radius: 8px 8px 0 0; color: var(--fg2); cursor: pointer; white-space: nowrap; border: 1px solid transparent; border-bottom: 0; }
+.tab:hover { background: var(--hover); }
+.tab.on { background: var(--panel); color: var(--fg); border-color: var(--line); box-shadow: inset 0 2px 0 var(--acc); }
+.tab svg.i { width: 16px; height: 16px; }
+.tab .tx { border: 0; background: none; color: var(--mute); cursor: pointer; padding: 0 2px; font-size: 14px; }
+.tab .tx:hover { color: var(--bad); }
+.tab.add { color: var(--mute); font-size: 18px; padding: 0 10px; }
+#views { flex: 1; min-height: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 0 8px 8px 8px; display: flex; flex-direction: column; overflow: hidden; }
+.view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+#v-plot > .toolbar, #v-plot > .kpis { flex: none; }
+#plotarea { flex: 1; min-height: 0; min-width: 0; display: flex; align-items: center; justify-content: center; }
+.toolbar .tbbody { display: contents; }
+.toolbar #tb-collapse .chv { transition: transform .15s; transform: rotate(180deg); }
+.toolbar .tbmini { display: none; color: var(--fg2); font-weight: 650; font-size: 12.5px; }
+#v-plot.tbcollapsed .toolbar { padding: 2px 6px; min-height: 0; }
+#v-plot.tbcollapsed .toolbar .tbbody, #v-plot.tbcollapsed .kpis { display: none !important; }
+#v-plot.tbcollapsed .toolbar .tbmini { display: inline; }
+#v-plot.tbcollapsed .toolbar #tb-collapse .chv { transform: rotate(0deg); }
+.acc > .ab.flush { padding: 0; gap: 0; }
+#acc-stats .bbody { max-height: 300px; min-height: 90px; overflow: auto; }
+#acc-stats .ah .badge { margin-left: 4px; border-radius: 10px; padding: 0 6px; font-size: 11px; font-weight: 700; background: var(--line2); color: var(--fg); }
+#acc-stats .ah .badge.bad { background: var(--bad); color: #fff; } #acc-stats .ah .badge.warn { background: var(--warn); color: #1f1300; } #acc-stats .ah .badge.ok { background: var(--ok); color: #052e12; }
+#acc-stats .btabs button { flex: 1; padding: 7px 6px; font-size: 12.5px; }
+#acc-preview #pv-host { height: 200px; flex: none; }
+.scard { padding: 7px 10px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.scard.on { background: var(--sel, rgba(127,127,127,.12)); }
+.scard .sn { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scard .sg { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 1px 8px; font-size: 12px; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.scard .sg span:nth-child(odd) { color: var(--mute); }
+.view[hidden] { display: none; }
+
+/* plot toolbar */
+.toolbar { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; padding: 2px 2px 6px; border-bottom: 1px solid var(--line); }
+#v-plot { container-type: inline-size; }
+.tb { width: 32px; height: 31px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--fg2); cursor: pointer; }
+.tb:hover { background: var(--hover); color: var(--fg); }
+.tb.on { background: var(--acc-soft); color: var(--acc2); border-color: var(--acc); }
+.tb svg.i { width: 18px; height: 18px; }
+.tb.cr { width: 18px; margin-left: -4px; }
+.tb.cr svg.i { width: 12px; height: 12px; }
+.seg { display: flex; border: 1px solid var(--line2); border-radius: 6px; overflow: hidden; margin-right: 6px; }
+.seg button { border: 0; background: none; padding: 5px 11px; font-weight: 700; cursor: pointer; color: var(--fg2); }
+.seg button.on { background: var(--acc); color: var(--acc-fg); }
+.tsep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+.toolbar .sp { flex: 1; }
+.toolbar label.lay { display: flex; align-items: center; gap: 8px; color: var(--fg2); }
+.toolbar label.lay select { width: 140px; }
+.toolbar label.lay.laysel { display: none; }
+.toolbar label.lay select#tb-aspect, .toolbar label.lay select#tb-layout { width: 104px; }
+@container (max-width: 960px) { .toolbar .tb[data-layout] { display: none; } .toolbar label.lay.laysel { display: flex; } .toolbar .sp { flex: 0; } }
+@container (max-width: 760px) { .toolbar .seg { display: none; } .kpi .kl { flex-direction: column; align-items: flex-start; gap: 0; } .kpi .ks { display: none; } }
+.tbwrap { position: relative; display: flex; }
+
+
+/* d3plot view */
+#v-d3 { gap: 6px; }
+#d3-result { max-width: 190px; }
+#d3-sys { max-width: 170px; }
+.d3bar select, .d3bar input { height: 28px; }
+.d3side { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.d3sec { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.d3sec.grow { flex: 1; }
+.d3h { display: flex; align-items: center; gap: 6px; font-weight: 650; }
+#d3-parts { flex: 1; overflow: auto; min-height: 60px; font-size: 12.5px; }
+.d3p { display: grid; grid-template-columns: 18px 16px 1fr auto; gap: 6px; align-items: center; padding: 3px 4px; border-radius: 5px; cursor: pointer; }
+.d3p:hover { background: var(--hover); }
+.d3p i { width: 12px; height: 12px; border-radius: 3px; display: block; border: 1px solid rgba(0,0,0,.25); }
+.d3p span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d3p small { color: var(--mute); }
+#d3-probe { font-size: 12.5px; display: flex; flex-direction: column; gap: 4px; }
+#d3-probe .kv2 { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; }
+#d3-probe .kv2 b { font-variant-numeric: tabular-nums; }
+
+body.theme-dark .d3vp { --d3bg: #0f1622; }
+
+
+#d3-empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 8px; color: var(--mute); padding: 20px; }
+#d3-empty .big { font-size: 18px; font-weight: 650; color: var(--fg2); }
+.d3time .tb { font-size: 13px; }
+#v-d3 { container-type: inline-size; }
+
+
+.d3tools { padding-top: 0; font-size: 12.5px; }
+.d3tools .seg button { padding: 4px 10px; font-weight: 600; font-size: 12.5px; }
+.d3tools .seg { margin-right: 0; }
+#d3-grid { position: relative; display: grid; gap: 6px; min-height: 0; min-width: 0; }
+#d3-grid.l1 { grid-template: 1fr / 1fr; } #d3-grid.l1x2 { grid-template: 1fr / 1fr 1fr; } #d3-grid.l2x1 { grid-template: 1fr 1fr / 1fr; } #d3-grid.l2x2 { grid-template: 1fr 1fr / 1fr 1fr; }
+.d3vp { position: relative; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: var(--d3bg, #f6f8fb); min-height: 0; min-width: 0; }
+.d3vp canvas { position: absolute; inset: 0; }
+.d3vp canvas.d3ov { cursor: crosshair; }
+.d3vp .vpsel { position: absolute; right: 8px; bottom: 8px; z-index: 2; max-width: 45%; font-size: 12px; opacity: .85; }
+.cmapprev { display: inline-block; width: 34px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; border: 1px solid rgba(0,0,0,.2); }
+#d3fringe { width: 560px; } #d3fringe h3 { margin: 0 0 10px; }
+#d3fringe .fgrid { display: grid; grid-template-columns: 110px 1fr; gap: 10px 12px; align-items: start; }
+#d3fringe .fgrid > span { color: var(--fg2); padding-top: 4px; font-weight: 600; }
+#d3fringe .col { display: flex; flex-direction: column; gap: 5px; }
+#d3fringe .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+#d3fringe input[type=color] { width: 30px; height: 24px; padding: 0; border: 1px solid var(--line2); border-radius: 4px; background: none; }
+#fr-prev { width: 100%; height: 16px; border-radius: 3px; border: 1px solid var(--line); }
+.mrow { display: grid; grid-template-columns: 1fr auto auto; gap: 4px; align-items: center; padding: 3px 2px; border-bottom: 1px solid var(--line); font-size: 12px; }
+.mrow b { font-variant-numeric: tabular-nums; }
+.mrow button { border: 0; background: none; cursor: pointer; color: var(--fg2); padding: 0 3px; font-size: 13px; }
+#d3-meas { max-height: 190px; overflow: auto; }
+.d3p input[type=color] { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; padding: 0; border: 1px solid rgba(0,0,0,.35); border-radius: 3px; cursor: pointer; background: none; }
+.d3p input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } .d3p input[type=color]::-webkit-color-swatch { border: 0; border-radius: 2px; }
+.d3p input[type=color]::-moz-color-swatch { border: 0; }
+
+
+/* d3plot view – clean layout */
+#v-d3 { gap: 0; padding: 4px 6px 4px; }
+.d3top { display: flex; align-items: center; gap: 6px; padding: 0 2px 5px; border-bottom: 1px solid var(--line); flex: none; min-width: 0; }
+.d3top select { height: 28px; width: auto; max-width: 200px; font-size: 12.5px; padding: 0 6px; }
+.d3top .tgrp { display: flex; gap: 0; }
+.d3top .sp { flex: 1; }
+.d3top .tb, .d3strip .tb, .d3time .tb, .pact .tb { width: 30px; height: 28px; }
+.d3body { flex: 1; min-height: 0; display: flex; gap: 6px; padding-top: 6px; }
+.d3strip { flex: none; width: 36px; display: flex; flex-direction: column; gap: 5px; position: relative; overflow-y: auto; overflow-x: visible; scrollbar-width: none; min-height: 0; }
+.d3strip::-webkit-scrollbar { display: none; }
+.d3strip .sgrp { display: flex; flex-direction: column; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); }
+.d3strip .tb { width: 28px; height: 26px; }
+.d3more { position: fixed; left: 60px; bottom: 60px; z-index: 20; background: var(--panel); border: 1px solid var(--line2); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.25); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; width: 290px; font-size: 12.5px; }
+.d3more[hidden] { display: none; }
+.d3more label { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px; color: var(--fg2); }
+.d3more input, .d3more select { height: 28px; width: 100%; }
+#d3-grid { flex: 1; }
+.d3panel { flex: none; width: var(--d3pw, 280px); display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); min-height: 0; position: relative; }
+.d3panel[hidden] { display: none; }
+.d3pgrip { position: absolute; left: -5px; top: 0; bottom: 0; width: 8px; cursor: ew-resize; }
+.d3ptabs { display: flex; border-bottom: 1px solid var(--line); flex: none; }
+.d3ptabs button { flex: 1; border: 0; background: none; padding: 7px 4px; cursor: pointer; color: var(--fg2); font-weight: 600; font-size: 12.5px; border-bottom: 2px solid transparent; }
+.d3ptabs button.on { color: var(--fg); border-bottom-color: var(--acc); }
+.d3pbody { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px; overflow: hidden; }
+.d3pbody[hidden] { display: none; }
+#d3-pfilter { height: 28px; font-size: 12.5px; }
+.pact { display: flex; gap: 2px; align-items: center; flex-wrap: wrap; }
+.pact .tb small { font-size: 9px; position: absolute; margin-top: 18px; }
+.pact .tb[data-pa="ghostothers"] { position: relative; width: 40px; }
+.pact .opac { display: flex; align-items: center; gap: 4px; color: var(--fg2); margin-left: auto; font-size: 12px; }
+.pact .opac input { width: 60px; }
+.phead, .d3p { display: grid; grid-template-columns: 22px 18px 54px 1fr 50px; gap: 4px; align-items: center; font-size: 12.5px; }
+.phead { color: var(--mute); font-size: 11.5px; padding: 0 4px; border-bottom: 1px solid var(--line); padding-bottom: 3px; }
+.phead [data-sort] { cursor: pointer; } .phead [data-sort]:hover { color: var(--fg); }
+.phead span:last-child, .d3p small { text-align: right; }
+#d3-parts { flex: 1; overflow: auto; min-height: 0; }
+.d3p { padding: 2px 4px; border-radius: 5px; cursor: default; user-select: none; }
+.d3p:hover { background: var(--hover); }
+.d3p.sel { background: var(--acc-soft); outline: 1px solid var(--acc); }
+.d3p.off { opacity: .45; }
+.d3p .eye { border: 0; background: none; cursor: pointer; color: var(--fg2); padding: 0; width: 20px; height: 20px; display: grid; place-items: center; }
+.d3p .eye svg.i { width: 16px; height: 16px; }
+.d3p .eye.ghost { color: var(--acc2); }
+.d3p span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d3p small { color: var(--mute); font-variant-numeric: tabular-nums; }
+.ptip { font-size: 11px; }
+.d3time { display: flex; align-items: center; gap: 6px; padding-top: 5px; flex: none; font-size: 12.5px; }
+.d3time input[type=range] { flex: 1; width: auto; }
+.d3time #d3-time { min-width: 170px; text-align: right; }
+.d3time select { height: 26px; width: auto; }
+.d3time .tb.play { background: var(--acc); color: var(--acc-fg); border-radius: 6px; }
+#d3-pending { color: var(--acc2); font-weight: 600; }
+.d3vp .vpsel { font-size: 11.5px; height: 24px; opacity: .8; }
+@container (max-width: 720px) { .d3panel { display: none; } }
+
+/* KPI strip (compact) */
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; flex: none; }
+.kpi { display: flex; align-items: center; gap: 10px; padding: 5px 10px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line); min-width: 0; }
+.kpi .ki { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; flex: none; }
+.kpi .ki svg.i { width: 20px; height: 20px; stroke-width: 2; }
+.kpi.k1 .ki { color: #4aa3ff; } .kpi.k2 .ki { color: #34d399; } .kpi.k3 .ki { color: #a78bfa; } .kpi.k4 .ki { color: #f5a524; }
+.kpi .kl { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.kpi .kt { color: var(--fg2); font-size: 12px; white-space: nowrap; }
+.kpi .kv { font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.kpi .ks { color: var(--mute); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi > div:last-child { min-width: 0; }
+
+/* plot card */
+#plots { width: 100%; height: 100%; min-height: 0; flex: none; position: relative; background: #fff; border-radius: 6px; border: 1px solid var(--line); overflow: hidden;
+  --plot-bg: #ffffff; --plot-fg: #111827; --plot-mute: #6b7280; --plot-grid: rgba(17,24,39,.08); --plot-frame: #374151; --plot-accent: var(--acc); }
+.page { position: absolute; inset: 0; display: grid; gap: 4px; padding: 4px; grid-template-rows: 1fr; grid-template-columns: 1fr; }
+.panel { position: relative; min-width: 0; min-height: 0; border-radius: 6px; border: 2px solid transparent; overflow: hidden; }
+.panel.active { border-color: var(--acc); }
+.bv-canvas { display: block; cursor: crosshair; }
+#empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; z-index: 2; background: #fff; color: #4b5563; text-align: center; padding: 20px; }
+#empty[hidden] { display: none !important; }
+#empty .drop { border: 2px dashed #94a3b8; border-radius: 14px; padding: 28px 44px; }
+#empty .big { font-size: 18px; font-weight: 700; color: #111827; margin-bottom: 6px; }
+#empty kbd { font-family: ui-monospace, Consolas, monospace; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 4px; padding: 0 4px; }
+body.dropping #plots { outline: 3px dashed var(--acc); outline-offset: -6px; }
+
+/* bottom row */
+.bottom { display: grid; grid-template-columns: 1.75fr 0.95fr 0.95fr; gap: 8px; height: 250px; flex: none; }
+.bp { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+.bph { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-weight: 650; }
+.bph svg.i { width: 16px; height: 16px; color: var(--fg2); }
+.btabs { display: flex; gap: 2px; padding: 0; border-bottom: 1px solid var(--line); }
+.btabs button { border: 0; background: none; padding: 8px 16px; cursor: pointer; color: var(--fg2); }
+.btabs button.on { background: var(--acc); color: var(--acc-fg); font-weight: 650; }
+.btabs .badge { margin-left: 6px; border-radius: 10px; padding: 0 6px; font-size: 11px; font-weight: 700; background: var(--line2); color: var(--fg); }
+.btabs .badge.bad { background: var(--bad); color: #fff; } .btabs .badge.warn { background: var(--warn); color: #1f1300; } .btabs .badge.ok { background: var(--ok); color: #052e12; }
+.bbody { flex: 1; overflow: auto; }
+.bbody[hidden], #bp-ins[hidden], #bp-info[hidden], #bp-stats[hidden] { display: none !important; }
+table.grid { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+table.grid th { position: sticky; top: 0; background: var(--panel2); color: var(--fg2); font-weight: 600; text-align: center; padding: 7px 8px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); }
+table.grid td { text-align: center; padding: 6px 7px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); white-space: nowrap; }
+table.grid td:first-child, table.grid th:first-child { text-align: left; }
+#bp-stats table.grid { font-size: 12px; } #bp-stats td:first-child { max-width: 170px; overflow: hidden; text-overflow: ellipsis; } #bp-stats th { padding: 6px 5px; }
+table.grid tr.on td { background: var(--acc-soft); }
+table.grid tr { cursor: pointer; } table.grid tr:hover td { background: var(--hover); }
+.cdot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; }
+#bp-ins { padding: 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 6px; align-content: start; }
+.card { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-left: 4px solid var(--mute); border-radius: 7px; padding: 6px 8px; background: var(--panel); cursor: pointer; min-width: 0; }
+.card:hover { border-color: var(--acc); }
+.card .ic { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 10.5px; font-weight: 800; color: #fff; background: var(--mute); flex: none; }
+.card .tx { min-width: 0; flex: 1; line-height: 1.2; }
+.card .tt { font-size: 11px; color: var(--mute); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .cv { font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .go { color: var(--acc2); font-weight: 800; }
+.card.ok { border-left-color: var(--ok); } .card.ok .ic { background: var(--ok); }
+.card.warn { border-left-color: var(--warn); } .card.warn .ic { background: var(--warn); }
+.card.bad { border-left-color: var(--bad); } .card.bad .ic { background: var(--bad); }
+.card.info { border-left-color: var(--info); } .card.info .ic { background: var(--info); }
+#bp-info { padding: 8px 12px; display: grid; grid-template-columns: 110px 1fr; gap: 4px 12px; align-content: start; }
+#bp-info span:nth-child(odd) { color: var(--mute); }
+.ps { padding: 8px 12px; display: grid; grid-template-columns: 90px 1fr; gap: 7px 10px; align-items: center; overflow: auto; }
+.ps label { color: var(--fg2); }
+.ps .chk { grid-column: 1 / -1; display: flex; gap: 14px; flex-wrap: wrap; }
+.ps .chk label { display: flex; gap: 6px; align-items: center; }
+.ps input[type=color] { width: 40px; height: 24px; padding: 0; border: 1px solid var(--line2); border-radius: 4px; background: none; cursor: pointer; }
+#pv-host { flex: 1; position: relative; cursor: pointer; min-height: 0; }
+#pv-host canvas { position: absolute; inset: 0; }
+
+/* model / table / report views */
+.vbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 2px 2px 8px; border-bottom: 1px solid var(--line); }
+.vbar label { display: flex; align-items: center; gap: 6px; color: var(--fg2); white-space: nowrap; }
+.vbar select { width: auto; }
+.vbar input[type=range] { width: 170px; }
+#mv-host { flex: 1; position: relative; border-radius: 6px; overflow: hidden; background: radial-gradient(ellipse at 50% 40%, var(--panel2), var(--bg)); min-height: 0; }
+#mv-host canvas { position: absolute; inset: 0; cursor: grab; }
+.mvnote { color: var(--mute); font-size: 12px; }
+#tbl-host { flex: 1; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+#tbl-host table.grid td { text-align: right; } #tbl-host table.grid th { text-align: center; }
+#v-report { flex-direction: row; gap: 10px; }
+.rform { width: 400px; flex: none; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 6px; }
+.rform .fld { display: flex; flex-direction: column; gap: 4px; }
+.rform .fld > span { font-size: 11px; font-weight: 700; color: var(--mute); text-transform: uppercase; letter-spacing: .5px; }
+.rform .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.logo-box { display: flex; align-items: center; gap: 8px; min-height: 42px; border: 1px dashed var(--line2); border-radius: 7px; padding: 5px 8px; }
+.logo-box img { height: 30px; max-width: 110px; object-fit: contain; background: #fff; border-radius: 4px; padding: 1px 3px; }
+.logo-box .grow, .row .grow { flex: 1; }
+.swrow { display: flex; gap: 3px; margin: 5px 0; } .swrow span { width: 18px; height: 13px; border-radius: 3px; box-shadow: 0 0 0 1px var(--line2); }
+.lay2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.lay2 label { border: 1px solid var(--line2); border-radius: 7px; padding: 7px 9px; cursor: pointer; display: flex; gap: 8px; align-items: flex-start; }
+.lay2 label:has(input:checked) { border-color: var(--acc); background: var(--acc-soft); }
+.lay2 small { display: block; color: var(--mute); }
+#rp-pages { display: flex; flex-direction: column; gap: 3px; max-height: 110px; overflow: auto; border: 1px solid var(--line2); border-radius: 7px; padding: 6px 8px; }
+label.chk { display: flex; gap: 6px; align-items: center; color: var(--fg2); }
+#rp-att { display: flex; flex-direction: column; gap: 5px; }
+.att-row { display: grid; grid-template-columns: 46px 1fr auto auto; gap: 5px; align-items: center; }
+.att-row .kind { font-size: 10px; font-weight: 800; text-align: center; border-radius: 4px; padding: 2px 0; background: rgba(56,189,248,.18); color: var(--info); }
+.att-row .kind.video { background: rgba(167,139,250,.2); color: #a78bfa; } .att-row .kind.image { background: rgba(245,158,11,.2); color: var(--warn); }
+.att-row .cap { grid-column: 2 / -1; }
+.filebtn { position: relative; overflow: hidden; } .filebtn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.rprev { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rprev iframe { flex: 1; border: 1px solid var(--line); border-radius: 6px; background: #fff; width: 100%; }
+.row { display: flex; gap: 6px; align-items: center; }
+
+/* ---------------------------------------------------------- right panel */
+#right { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; }
+.acc { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; flex: none; }
+.acc > .ah { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; background: var(--panel2); color: var(--fg); font-weight: 650; font-size: 14px; cursor: pointer; border-radius: 8px; }
+.acc.open > .ah { border-radius: 8px 8px 0 0; border-bottom: 1px solid var(--line); }
+.acc > .ah .chv { margin-left: auto; transition: transform .15s; }
+.acc.open > .ah .chv { transform: rotate(180deg); }
+.acc > .ab { display: none; padding: 10px 12px; flex-direction: column; gap: 9px; }
+.acc.open > .ab { display: flex; }
+.acc .ah svg.i { color: var(--fg2); }
+#curves { display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow: auto; }
+.crow { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; background: var(--panel2); border: 1px solid transparent; user-select: none; }
+.crow:hover { border-color: var(--line2); }
+.crow.on { border-color: var(--acc); background: var(--acc-soft); }
+.crow .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.crow .swatch { border: 0; background: none; padding: 2px; cursor: pointer; display: grid; place-items: center; }
+.crow .ord { font-size: 10px; background: var(--acc); color: var(--acc-fg); border-radius: 8px; padding: 0 6px; font-weight: 800; }
+.crow .axis { border: 1px solid var(--line2); border-radius: 4px; font-size: 10px; font-weight: 800; width: 20px; height: 18px; padding: 0; cursor: pointer; background: none; color: var(--mute); }
+.crow .axis.y2 { border-color: var(--info); color: var(--info); }
+.crow .rm { border: 0; background: none; color: var(--mute); cursor: pointer; padding: 0 2px; visibility: hidden; }
+.crow:hover .rm { visibility: visible; } .crow .rm:hover { color: var(--bad); }
+#nocurves { color: var(--mute); font-size: 12px; text-align: center; padding: 8px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fr { display: grid; grid-template-columns: 1fr 132px; align-items: center; gap: 8px; color: var(--fg2); }
+.switch { position: relative; width: 40px; height: 22px; flex: none; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch i { position: absolute; inset: 0; background: var(--line2); border-radius: 22px; cursor: pointer; transition: background .15s; }
+.switch i::before { content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.switch input:checked + i { background: var(--acc); } .switch input:checked + i::before { transform: translateX(18px); }
+.cfcrow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.cfcrow .btn { padding: 4px 0; font-size: 11.5px; }
+.note { color: var(--mute); font-size: 12px; }
+#out { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; background: var(--input); border: 1px solid var(--line2); border-radius: 6px; padding: 8px; white-space: pre; overflow: auto; min-height: 110px; max-height: 220px; margin: 0; color: var(--fg); }
+.presets { display: flex; flex-direction: column; gap: 4px; }
+.presets button { justify-content: flex-start; }
+.presets button.on { border-color: var(--acc); background: var(--acc-soft); }
+
+/* ------------------------------------------------------------ status bar */
+footer.statusbar { display: flex; align-items: center; gap: 12px; padding: 0 12px; background: var(--chrome); border-top: 1px solid var(--line); color: var(--fg2); font-size: 12px; white-space: nowrap; overflow: hidden; }
+footer .sep { width: 1px; height: 14px; background: var(--line2); }
+#status.err { color: var(--bad); font-weight: 600; }
+#readout { color: var(--mute); overflow: hidden; text-overflow: ellipsis; flex: 1; font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; }
+#readout b { color: var(--fg); }
+footer .memdot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
+
+/* ------------------------------------------------------- popovers/dialogs */
+#stylepop { position: fixed; z-index: 70; width: 270px; background: var(--panel); border: 1px solid var(--line2); border-radius: 10px; box-shadow: var(--shadow); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+#stylepop[hidden] { display: none; }
+#stylepop .lbl { font-size: 11px; font-weight: 700; color: var(--mute); text-transform: uppercase; }
+#stylepop .r { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+#stylepop .tog { padding: 3px 6px; display: grid; place-items: center; border: 1px solid var(--line2); background: #fff; border-radius: 6px; cursor: pointer; }
+#stylepop .tog.on { border-color: var(--acc); box-shadow: 0 0 0 2px var(--acc-soft); }
+#stylepop .sq { width: 20px; height: 20px; border-radius: 5px; border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--line2); cursor: pointer; padding: 0; }
+#stylepop input[type=color] { width: 34px; height: 24px; padding: 0; border: 1px solid var(--line2); border-radius: 6px; background: none; }
+#sp-name { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+dialog { border: 1px solid var(--line2); border-radius: 12px; background: var(--panel); color: var(--fg); padding: 18px 22px; box-shadow: 0 20px 60px rgba(0,0,0,.5); max-width: 620px; }
+dialog::backdrop { background: rgba(5,10,20,.55); }
+dialog h2 { margin: 0 0 6px; font-size: 18px; }
+.axgrid { display: grid; grid-template-columns: 40px 1fr 92px 92px 56px; gap: 6px 8px; align-items: center; margin: 10px 0 14px; }
+.axgrid .hd { font-size: 11px; font-weight: 700; color: var(--mute); text-transform: uppercase; }
+.axgrid .an { font-weight: 800; } .axgrid .un { color: var(--mute); font-size: 12px; }
+.axrow { display: contents; } .axrow[hidden] { display: none !important; }
+.sgrid { display: grid; grid-template-columns: 150px 1fr; gap: 10px 14px; align-items: center; margin: 12px 0 16px; }
+.sw-acc { display: flex; gap: 8px; } .sw-acc button { width: 30px; height: 30px; border-radius: 8px; border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--line2); cursor: pointer; }
+.sw-acc button.on { box-shadow: 0 0 0 2px var(--fg); }
+dialog ul { padding-left: 18px; margin: 6px 0; } dialog li { margin: 3px 0; }
+dialog kbd { font-family: ui-monospace, Consolas, monospace; background: var(--panel2); border: 1px solid var(--line2); border-radius: 4px; padding: 0 4px; }
+
+@media (max-width: 1250px) { main { grid-template-columns: 230px 1fr 270px; } body.hide-left main { grid-template-columns: 0 1fr 270px; } body.hide-right main { grid-template-columns: 230px 1fr 0; } .kpi .kv { font-size: 17px; } .brand { min-width: 0; } .brand small { display: none; } }
+</style>
+</head>
+<body class="theme-dark accent-blue">
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h13.3a1.5 1.5 0 0 0 1.45-1.1L21.5 11H7.2a1.5 1.5 0 0 0-1.42 1.02L3 19.5"/><path d="M3 7.5V6A1.5 1.5 0 0 1 4.5 4.5h4l2 2h6A1.5 1.5 0 0 1 18 8v3"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3.5h11l3.5 3.5v12A1.5 1.5 0 0 1 18 20.5H6A1.5 1.5 0 0 1 4.5 19V5A1.5 1.5 0 0 1 6 3.5z"/><path d="M8 3.5v5h7v-5M7.5 20.5v-6h9v6"/></symbol>
+    <symbol id="i-export" viewBox="0 0 24 24"><path d="M14 3.5H6A1.5 1.5 0 0 0 4.5 5v14A1.5 1.5 0 0 0 6 20.5h12a1.5 1.5 0 0 0 1.5-1.5V9z"/><path d="M14 3.5V9h5.5M12 17v-6M9.5 13.5 12 11l2.5 2.5"/></symbol>
+    <symbol id="i-plot" viewBox="0 0 24 24"><path d="M3.5 3.5v17h17"/><path d="m7 15 4-5 3.5 3L20 6"/></symbol>
+    <symbol id="i-report" viewBox="0 0 24 24"><path d="M14 3.5H6A1.5 1.5 0 0 0 4.5 5v14A1.5 1.5 0 0 0 6 20.5h12a1.5 1.5 0 0 0 1.5-1.5V9z"/><path d="M14 3.5V9h5.5M8 13h8M8 16.5h8M8 9.5h3"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/><path d="m8 12.3 2.7 2.7L16.2 9.4" stroke="#fff" stroke-width="2.2"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 2.8 20 7v10l-8 4.2L4 17V7z"/><path d="m4 7 8 4.2L20 7M12 11.2v10"/></symbol>
+    <symbol id="i-table" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-pointer" viewBox="0 0 24 24"><path d="m5 3.5 13 7.2-5.6 1.6L9.6 18z" fill="currentColor"/></symbol>
+    <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8M10.5 8v5M8 10.5h5"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 10V4a1.5 1.5 0 0 1 3 0v6M14 10V5.5a1.5 1.5 0 0 1 3 0V13M17 8.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-1.3a7 7 0 0 1-5.1-2.2L3.8 15.6a1.6 1.6 0 0 1 2.3-2.2L8 15"/></symbol>
+    <symbol id="i-boxzoom" viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><rect x="8" y="8" width="8" height="8" rx="1"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M15 3.5h5.5V9M9 20.5H3.5V15M20.5 3.5 14 10M3.5 20.5 10 14M20.5 15v5.5H15M3.5 9V3.5H9M20.5 20.5 14 14M3.5 3.5 10 10"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4.5 7.5h3l1.7-2.5h5.6l1.7 2.5h3A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V9a1.5 1.5 0 0 1 1.5-1.5z"/><circle cx="12" cy="13" r="3.6"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M3.5 9.2h17M3.5 14.8h17M9.2 3.5v17M14.8 3.5v17"/></symbol>
+    <symbol id="i-axes" viewBox="0 0 24 24"><path d="M4 3.5V20h16.5"/><path d="M4 8H2.5M4 13H2.5M9 20v1.5M14 20v1.5"/><path d="m8 15 3.5-4.5 3 2.5 4.5-6"/></symbol>
+    <symbol id="i-cross" viewBox="0 0 24 24"><path d="M12 2.5v6M12 15.5v6M2.5 12h6M15.5 12h6"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></symbol>
+    <symbol id="i-legend" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M6.5 9h3M12 9h5.5M6.5 13h3M12 13h5.5" /></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor" stroke="none" opacity=".95"/><path d="M12 7v5.2l3.2 2" stroke="#1b2235" stroke-width="2"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.3 0 1.8-1 1.4-2-.5-1.3.2-2.5 1.6-2.5h2.3A3.7 3.7 0 0 0 21 12.8 9.5 9.5 0 0 0 12 3z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10.5" cy="7.2" r="1.2" fill="currentColor"/><circle cx="15" cy="7.8" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+    <symbol id="i-ghost" viewBox="0 0 24 24"><rect x="4" y="4" width="11" height="11" rx="1.5"/><rect x="9" y="9" width="11" height="11" rx="1.5" stroke-dasharray="2 2"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+    <symbol id="i-orbit" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/><circle cx="12" cy="12" r="1.5"/></symbol>
+    <symbol id="i-dist" viewBox="0 0 24 24"><path d="M4 17L20 7"/><circle cx="4" cy="17" r="2"/><circle cx="20" cy="7" r="2"/><path d="M8 20l2-3M14 16l2-3"/></symbol>
+    <symbol id="i-angle" viewBox="0 0 24 24"><path d="M4 20h16M4 20L16 6"/><path d="M10 20a6 6 0 0 0-2-4.5"/></symbol>
+    <symbol id="i-xyz" viewBox="0 0 24 24"><path d="M12 12v-8M12 12l7 4M12 12l-7 4"/><circle cx="12" cy="12" r="1.6"/></symbol>
+    <symbol id="i-spin" viewBox="0 0 24 24"><path d="M5 12a7 7 0 0 1 12-5l2 2M19 12a7 7 0 0 1-12 5l-2-2"/><path d="M19 4v5h-5M5 20v-5h5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+    <symbol id="i-sync" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M14 4.5v15M16.5 8h2M16.5 11h2M16.5 14h2"/></symbol>
+    <symbol id="i-sidel" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M9 4.5v15M5.5 8h1.5M5.5 11h1.5"/></symbol>
+    <symbol id="i-sider" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M15 4.5v15M17 8h1.5M17 11h1.5"/></symbol>
+    <symbol id="i-max" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-l1" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="m6.5 15 3.5-4 3 2 4.5-5"/></symbol>
+    <symbol id="i-l12" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="7.5" height="15" rx="1.2"/><rect x="13" y="4.5" width="7.5" height="15" rx="1.2"/></symbol>
+    <symbol id="i-l21" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="6.5" rx="1.2"/><rect x="3.5" y="13" width="17" height="6.5" rx="1.2"/></symbol>
+    <symbol id="i-l22" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="7.5" height="6.5" rx="1.2"/><rect x="13" y="4.5" width="7.5" height="6.5" rx="1.2"/><rect x="3.5" y="13" width="7.5" height="6.5" rx="1.2"/><rect x="13" y="13" width="7.5" height="6.5" rx="1.2"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4l2 2h8A1.5 1.5 0 0 1 20.5 9v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18z" fill="currentColor" fill-opacity=".22"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><path d="M4 20h16M6 20V10l6-4 6 4v10M10 20v-5h4v5"/></symbol>
+    <symbol id="i-nodes" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M8 6h8M6 8v8M18 8v8M8 18h8"/></symbol>
+    <symbol id="i-elems" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="1"/><path d="M3.5 12h17M12 3.5v17"/></symbol>
+    <symbol id="i-contact" viewBox="0 0 24 24"><path d="M3.5 9h17M3.5 15h17"/><path d="m9 4 3 5 3-5M9 20l3-5 3 5"/></symbol>
+    <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7.5" ry="2.8"/><path d="M4.5 6v12c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8V6M4.5 12c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8"/></symbol>
+    <symbol id="i-var" viewBox="0 0 24 24"><path d="M3.5 19.5h17"/><path d="m5 16 4-6 3.5 3.5L19 5.5"/></symbol>
+    <symbol id="i-part" viewBox="0 0 24 24"><path d="M12 2.8 20 7v10l-8 4.2L4 17V7z" fill="currentColor" fill-opacity=".25"/><path d="m4 7 8 4.2L20 7M12 11.2v10"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 3.5h6M10 3.5v5l-3.5 4h11L14 8.5v-5M12 12.5V21"/></symbol>
+    <symbol id="i-funnel" viewBox="0 0 24 24"><path d="M3.5 4.5h17l-6.5 8v6l-4 2v-8z" fill="currentColor" fill-opacity=".2"/></symbol>
+    <symbol id="i-fx" viewBox="0 0 24 24"><path d="M10 4.5c-2 0-2.6 1.2-3 3.5l-1.8 10c-.4 2.2-1 3.5-3 3.5M3.5 10h7M13 10l7 9M20 10l-7 9"/></symbol>
+    <symbol id="i-ruler" viewBox="0 0 24 24"><path d="m3 17 14-14 4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></symbol>
+    <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3.5v17M7 20.5h10M5 7.5h14M5 7.5l-3 7h6zM19 7.5l-3 7h6z"/></symbol>
+    <symbol id="i-curves" viewBox="0 0 24 24"><path d="M3.5 17c4-10 7-10 9-5s5 5 8-5"/></symbol>
+    <symbol id="i-trend-up" viewBox="0 0 24 24"><path d="M3.5 3.5v17h17"/><path d="m6.5 15 4-5 3 3 6.5-7"/><path d="M15.5 6h4.5v4.5"/></symbol>
+    <symbol id="i-trend-dn" viewBox="0 0 24 24"><path d="m3.5 7 6 6.5 4-4 7 7"/><path d="M20.5 12v4.5H16"/></symbol>
+    <symbol id="i-sigma" viewBox="0 0 24 24"><path d="M18 5H6l6 7-6 7h12"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4.5V11h-6.5"/></symbol>
+  </defs>
+</svg>
+
+<header class="ribbon">
+  <div class="brand">
+    <svg viewBox="0 0 48 48"><path d="M24 3 42 13.5v21L24 45 6 34.5v-21z" fill="var(--acc)" opacity=".95"/><path d="M24 3 42 13.5 24 24 6 13.5z" fill="#fff" opacity=".28"/><path d="M24 24v21L6 34.5v-21z" fill="#000" opacity=".18"/><path d="M15 31l5-7 4 3.5 8-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><b>BinView</b><small>LS-DYNA Result Viewer</small></div>
+  </div>
+  <div class="rbgrp">
+    <div class="split">
+      <button class="rb main" id="rb-open" title="Open binout files of one run"><svg class="i"><use href="#i-open"/></svg>Open</button>
+      <button class="rb caret" id="rb-open-caret" title="More ways to open"><svg class="i"><use href="#i-chev"/></svg></button>
+      <div class="menu" id="m-open" hidden>
+        <button data-act="open-files"><svg class="i"><use href="#i-open"/></svg>Binout files…<small>Ctrl+O</small></button>
+        <button data-act="open-folder"><svg class="i"><use href="#i-folder"/></svg>Folder of runs…</button>
+        <button data-act="import-csv"><svg class="i"><use href="#i-curves"/></svg>Import CSV curves…</button>
+        <button data-act="open-session"><svg class="i"><use href="#i-save"/></svg>Open session…</button>
+      </div>
+    </div>
+    <button class="rb" id="rb-save" title="Save session: pages, curves, styles and project (Ctrl+S)"><svg class="i"><use href="#i-save"/></svg>Save</button>
+    <div class="split">
+      <button class="rb" id="rb-export" title="Export"><svg class="i"><use href="#i-export"/></svg>Export ▾</button>
+      <div class="menu" id="m-export" hidden>
+        <button data-act="export-png"><svg class="i"><use href="#i-camera"/></svg>Plot page as PNG</button>
+        <button data-act="export-csv"><svg class="i"><use href="#i-table"/></svg>Curves as CSV<small>Ctrl+E</small></button>
+        <button data-act="export-report"><svg class="i"><use href="#i-report"/></svg>Report (HTML)…</button>
+        <button data-act="export-pptx"><svg class="i"><use href="#i-report"/></svg>Report (PowerPoint)…</button>
+        <button data-act="save-session"><svg class="i"><use href="#i-save"/></svg>Session file</button>
+      </div>
+    </div>
+    <span class="rbsep"></span>
+    <button class="rb" id="rb-plot" title="Plot the selected entities"><svg class="i"><use href="#i-plot"/></svg>Plot</button>
+    <button class="rb" id="rb-report" title="Build a report"><svg class="i"><use href="#i-report"/></svg>Report</button>
+    <span class="rbsep"></span>
+    <button class="rb" id="rb-settings"><svg class="i"><use href="#i-gear"/></svg>Settings</button>
+    <button class="rb" id="rb-about"><svg class="i"><use href="#i-info"/></svg>About</button>
+  </div>
+  <span class="spacer"></span>
+  <button id="projchip" title="Project title and author for reports"></button>
+  <div class="ready" id="ready"><div class="rl"><svg class="i"><use href="#i-check"/></svg><span id="readytext">Ready</span></div><div class="pbar"><i id="pbar"></i></div></div>
+  <input id="fileinput" type="file" multiple hidden>
+  <input id="dirinput" type="file" webkitdirectory multiple hidden>
+  <input id="csvinput" type="file" accept=".csv,text/csv" multiple hidden>
+  <input id="sessinput" type="file" accept=".json,.bvsession" hidden>
+</header>
+
+<main>
+  <aside id="left">
+    <section class="pane" id="explorer">
+      <div class="ph"><b>Project Explorer</b><svg class="i muted"><use href="#i-pin"/></svg></div>
+      <div id="tree"></div>
+    </section>
+    <section class="pane" id="entities">
+      <div class="ph"><b>Entity Browser</b><span class="cnt" id="entcount"></span></div>
+      <div class="eb-comp" id="ebcomp">Select a variable in the explorer</div>
+      <div class="search"><svg class="i"><use href="#i-search"/></svg><input id="entfilter" placeholder="Search… (e.g. 1787, 10-20, name)"></div>
+      <div id="ents"></div>
+      <div class="eb-foot"><label title="Plot the same item from every open run"><input type="checkbox" id="allruns"> all runs</label><button class="btn primary sm" id="addcurve">＋ Add curve</button></div>
+    </section>
+  </aside>
+
+  <section id="center">
+    <nav id="tabs"></nav>
+    <div id="views">
+      <!-- ============== PLOT VIEW ============== -->
+      <div class="view" id="v-plot">
+        <div class="toolbar">
+          <button class="tb" id="tb-collapse" title="Collapse / expand the plot toolbar and value strip ( \\ )"><svg class="i chv"><use href="#i-chev"/></svg></button>
+          <span class="tbmini">Plot tools</span>
+          <div class="tbbody">
+          <div class="seg"><button class="on" id="tb-2d">2D</button><button id="tb-3d" title="3D model view (nodout nodes)">3D</button></div>
+          <span class="tsep"></span>
+          <div class="tbwrap"><button class="tb on" id="tb-pointer" title="Pointer: click a curve to pin a data tip, drag to zoom"><svg class="i"><use href="#i-pointer"/></svg></button>
+            <button class="tb cr" id="tb-pointer-caret" title="Data tips"><svg class="i"><use href="#i-chev"/></svg></button>
+            <div class="menu" id="m-tips" hidden><button data-act="clear-tips"><svg class="i"><use href="#i-trash"/></svg>Clear data tips</button></div></div>
+          <button class="tb" id="tb-zoom" title="Zoom: drag a box or click to zoom in"><svg class="i"><use href="#i-zoom"/></svg></button>
+          <button class="tb" id="tb-pan" title="Pan: drag to move (also Shift+drag)"><svg class="i"><use href="#i-hand"/></svg></button>
+          <button class="tb" id="tb-note" title="Note: click the plot (or a curve point) to add a text note; drag a note to move it, click it to edit"><svg class="i"><use href="#i-note"/></svg></button>
+          <button class="tb" id="tb-fit" title="Fit to data (F, or double-click the plot)"><svg class="i"><use href="#i-boxzoom"/></svg></button>
+          <button class="tb" id="tb-axes" title="Axis ranges, labels and title (or double-click an axis)"><svg class="i"><use href="#i-fit"/></svg></button>
+          <button class="tb" id="tb-shot" title="Save this page as PNG"><svg class="i"><use href="#i-camera"/></svg></button>
+          <span class="tsep"></span>
+          <button class="tb on" id="tb-grid" title="Grid (G)"><svg class="i"><use href="#i-grid"/></svg></button>
+          <button class="tb on" id="tb-legend" title="Legend (L) – drag it on the plot, double-click to reset"><svg class="i"><use href="#i-legend"/></svg></button>
+          <button class="tb" id="tb-cross" title="Full crosshair"><svg class="i"><use href="#i-cross"/></svg></button>
+          <button class="tb" id="tb-time" title="Colour curves by time (T) – best on cross-plots"><svg class="i"><use href="#i-palette"/></svg></button>
+          <span class="sp"></span>
+          <label class="lay" title="Plot shape: fill the space, or keep 16:9 / 4:3 / square – always sized to fit, so the axes stay visible">
+            <select id="tb-aspect"><option value="fill">Fill space</option><option value="16:9">16 : 9 plot</option><option value="4:3">4 : 3 plot</option><option value="1:1">Square plot</option></select></label>
+          <span class="tsep"></span>
+          <label class="lay laysel" title="Subplot layout">
+            <select id="tb-layout"><option value="1">Single Plot</option><option value="1x2">Side by Side</option><option value="2x1">Stacked</option><option value="2x2">2 × 2 Grid</option></select></label>
+          <span class="tsep"></span>
+          <button class="tb on" data-layout="1" title="Single plot"><svg class="i"><use href="#i-l1"/></svg></button>
+          <button class="tb" data-layout="1x2" title="Side by side"><svg class="i"><use href="#i-l12"/></svg></button>
+          <button class="tb" data-layout="2x1" title="Stacked"><svg class="i"><use href="#i-l21"/></svg></button>
+          <button class="tb" data-layout="2x2" title="2 × 2 grid"><svg class="i"><use href="#i-l22"/></svg></button>
+          <span class="tsep"></span>
+          <button class="tb on" id="tb-left" title="Show/hide the explorer panes ( [ )"><svg class="i"><use href="#i-sidel"/></svg></button>
+          <button class="tb on" id="tb-right" title="Show/hide the curves &amp; tools pane ( ] )"><svg class="i"><use href="#i-sider"/></svg></button>
+          <button class="tb" id="tb-focus" title="Focus: plot only, as big as the window (M; Esc to leave)"><svg class="i"><use href="#i-max"/></svg></button>
+          </div>
+        </div>
+        <div class="kpis">
+          <div class="kpi k1"><div class="ki"><svg class="i"><use href="#i-trend-up"/></svg></div><div><div class="kl"><span class="kt">Max Value</span><span class="kv" id="k-max">—</span></div><div class="ks" id="k-maxs">&nbsp;</div></div></div>
+          <div class="kpi k2"><div class="ki"><svg class="i"><use href="#i-trend-dn"/></svg></div><div><div class="kl"><span class="kt">Min Value</span><span class="kv" id="k-min">—</span></div><div class="ks" id="k-mins">&nbsp;</div></div></div>
+          <div class="kpi k3"><div class="ki"><svg class="i"><use href="#i-sigma"/></svg></div><div><div class="kl"><span class="kt">Avg Value</span><span class="kv" id="k-avg">—</span></div><div class="ks" id="k-avgs">&nbsp;</div></div></div>
+          <div class="kpi k4"><div class="ki"><svg class="i"><use href="#i-clock"/></svg></div><div><div class="kl"><span class="kt" id="k-rt">Time Range</span><span class="kv" id="k-rng">—</span></div><div class="ks" id="k-rngs">&nbsp;</div></div></div>
+        </div>
+        <div id="plotarea"><div id="plots">
+          <div id="empty">
+            <div class="drop"><div class="big">Drop binout or d3plot files, or a folder of runs, here</div><div>or use <b>Open</b>. Files never leave this computer.</div></div>
+            <div>Click a curve to pin a data tip · drag = zoom · <kbd>Shift</kbd>+drag = pan · wheel = zoom · double-click = fit · double-click an axis to set its range</div>
+          </div>
+        </div></div>
+      </div>
+
+      <!-- ============== MODEL VIEW ============== -->
+      <div class="view" id="v-model" hidden>
+        <div class="vbar">
+          <label>Run <select id="mv-run"></select></label>
+          <label>Colour by <select id="mv-field"><option value="disp">|Displacement|</option><option value="vel">|Velocity|</option><option value="acc">|Acceleration|</option><option value="dx">X displacement</option><option value="dy">Y displacement</option><option value="dz">Z displacement</option></select></label>
+          <span class="tsep"></span>
+          <button class="btn sm" data-view="iso">Iso</button><button class="btn sm" data-view="xy">XY</button><button class="btn sm" data-view="xz">XZ</button><button class="btn sm" data-view="yz">YZ</button>
+          <label>Point <input type="range" id="mv-size" min="1" max="8" step="0.5" value="3" style="width:80px"></label>
+          <span class="tsep"></span>
+          <button class="btn sm primary" id="mv-play"><svg class="i"><use href="#i-play"/></svg></button>
+          <input type="range" id="mv-state" min="0" max="0" value="0">
+          <span id="mv-time" class="muted" style="min-width:90px"></span>
+        </div>
+        <div id="mv-host"><canvas id="mv-canvas"></canvas></div>
+        <div class="mvnote">Nodes written to <b>nodout</b>, at each output state. A binout has no element mesh, so this shows node positions, not surfaces. Drag = rotate · Shift+drag = pan · wheel = zoom · double-click = reset.</div>
+      </div>
+
+      <!-- ============== D3PLOT VIEW ============== -->
+      <div class="view" id="v-d3" hidden>
+        <div class="d3top">
+          <div class="tgrp" title="View layout – open several runs to compare">
+            <button class="tb on" data-d3lay="1" title="One view"><svg class="i"><use href="#i-l1"/></svg></button>
+            <button class="tb" data-d3lay="1x2" title="Two views side by side"><svg class="i"><use href="#i-l12"/></svg></button>
+            <button class="tb" data-d3lay="2x1" title="Two views stacked"><svg class="i"><use href="#i-l21"/></svg></button>
+            <button class="tb" data-d3lay="2x2" title="Four views"><svg class="i"><use href="#i-l22"/></svg></button>
+          </div>
+          <select id="d3-model" title="Run in the active view (click a view to make it active)"></select>
+          <select id="d3-result" title="Result"></select>
+          <select id="d3-layer" title="Shell / thick-shell integration points"><option value="max">Max of layers</option><option value="top">Top</option><option value="mid">Middle</option><option value="bot">Bottom</option></select>
+          <button class="btn sm" id="d3-fringebtn" title="Fringe range, colours, bands, number format (or click the legend)"><span id="d3-cmapprev" class="cmapprev"></span>Fringe</button>
+          <span class="sp"></span>
+          <select id="d3-view" title="View direction"><option value="iso">Iso</option><option value="isoz">Iso Z-up</option><option value="+x">+X</option><option value="-x">−X</option><option value="+y">+Y</option><option value="-y">−Y</option><option value="+z">+Z</option><option value="-z">−Z</option></select>
+          <button class="tb" id="d3-shot" title="Save the views as PNG"><svg class="i"><use href="#i-camera"/></svg></button>
+          <button class="tb" id="d3-toreport" title="Add the current views to the report"><svg class="i"><use href="#i-report"/></svg></button>
+          <span class="tsep"></span>
+          <button class="tb" id="d3-pl" title="BinView explorer pane ( [ )"><svg class="i"><use href="#i-sidel"/></svg></button>
+          <button class="tb" id="d3-pr" title="BinView curves &amp; tools pane ( ] )"><svg class="i"><use href="#i-sider"/></svg></button>
+          <button class="tb on" id="d3-side" title="Model panel: parts, measurements, probe ( P )"><svg class="i"><use href="#i-panel"/></svg></button>
+          <button class="tb" id="d3-focus" title="Focus: views only (M; Esc to leave)"><svg class="i"><use href="#i-max"/></svg></button>
+        </div>
+        <div class="d3body">
+          <div class="d3strip" id="d3-strip">
+            <div class="sgrp" id="d3-tool" title="Click tools">
+              <button class="tb on" data-tool="probe" title="Probe – read element and node values"><svg class="i"><use href="#i-pointer"/></svg></button>
+              <button class="tb" data-tool="center" title="Rotation centre – click a node to rotate about it (also middle-click / Alt+click)"><svg class="i"><use href="#i-target"/></svg></button>
+              <button class="tb" data-tool="coord" title="Node coordinates"><svg class="i"><use href="#i-xyz"/></svg></button>
+              <button class="tb" data-tool="dist" title="Distance between two nodes (plot vs time)"><svg class="i"><use href="#i-dist"/></svg></button>
+              <button class="tb" data-tool="angle" title="Angle at the 2nd of three nodes (plot vs time)"><svg class="i"><use href="#i-angle"/></svg></button>
+              <button class="tb" data-tool="note" title="Note on a node or empty space – drag to move, click to edit"><svg class="i"><use href="#i-note"/></svg></button>
+            </div>
+            <div class="sgrp" id="d3-drag" title="Left-drag action">
+              <button class="tb on" data-drag="rotate" title="Left-drag rotates"><svg class="i"><use href="#i-orbit"/></svg></button>
+              <button class="tb" data-drag="pan" title="Left-drag pans"><svg class="i"><use href="#i-hand"/></svg></button>
+              <button class="tb" data-drag="zoom" title="Left-drag zooms"><svg class="i"><use href="#i-zoom"/></svg></button>
+              <button class="tb" data-drag="box" title="Zoom to a box"><svg class="i"><use href="#i-boxzoom"/></svg></button>
+              <button class="tb" data-drag="spin" title="Spin about the screen normal"><svg class="i"><use href="#i-spin"/></svg></button>
+            </div>
+            <div class="sgrp">
+              <button class="tb" id="d3-fit" title="Fit, and reset the rotation centre (F / double-click)"><svg class="i"><use href="#i-fit"/></svg></button>
+              <button class="tb on" id="d3-edges" title="Element edges"><svg class="i"><use href="#i-grid"/></svg></button>
+              <button class="tb on" id="d3-linkcam" title="Link the cameras of all views"><svg class="i"><use href="#i-link"/></svg></button>
+              <button class="tb on" id="d3-linktime" title="Sync time across views (by time)"><svg class="i"><use href="#i-sync"/></svg></button>
+            </div>
+            <div class="sgrp">
+              <button class="tb" id="d3-morebtn" title="Mouse bindings, units, deformation scale"><svg class="i"><use href="#i-gear"/></svg></button>
+            </div>
+            <div class="d3more" id="d3-more" hidden>
+              <label>Mouse <select id="d3-nav"></select></label>
+              <label>Model units <select id="d3-sys"></select></label>
+              <label>Deformation × <input id="d3-scale" type="number" value="1" step="0.5" min="0"></label>
+              <div class="muted" id="d3-navhint"></div>
+            </div>
+          </div>
+          <div id="d3-grid" class="l1"><div id="d3-empty"><div class="big">Open a d3plot</div><div>Select <b>d3plot, d3plot01, d3plot02 …</b> with <b>Open</b> (or <b>Open folder</b>), or drop them here.<br>Open several runs to compare them side by side.<br>Files are read in place and never leave this computer.</div></div></div>
+          <div class="d3panel" id="d3-panel">
+            <div class="d3ptabs"><button class="on" data-pt="parts">Parts <span class="muted" id="d3-pcount"></span></button><button data-pt="meas">Measure <span class="muted" id="d3-mcount"></span></button><button data-pt="probe">Probe</button></div>
+            <div class="d3pbody" id="d3-pt-parts">
+              <input id="d3-pfilter" placeholder="Filter: ID, name, or 10-20, 31…">
+              <div class="pact">
+                <button class="tb" data-pa="show" title="Show selected (or all if none selected)"><svg class="i"><use href="#i-eye"/></svg></button>
+                <button class="tb" data-pa="hide" title="Hide selected"><svg class="i"><use href="#i-eyeoff"/></svg></button>
+                <button class="tb" data-pa="only" title="Show only the selected parts"><svg class="i"><use href="#i-target"/></svg></button>
+                <button class="tb" data-pa="ghost" title="Make the selected parts transparent"><svg class="i"><use href="#i-ghost"/></svg></button>
+                <button class="tb" data-pa="ghostothers" title="Make all other parts transparent"><svg class="i"><use href="#i-ghost"/></svg><small>others</small></button>
+                <button class="tb" data-pa="solid" title="Make the selected (or all) parts opaque">■</button>
+                <label class="opac" title="Transparency level">α <input type="range" id="d3-alpha" min="0.05" max="0.8" step="0.05" value="0.2"></label>
+              </div>
+              <div class="phead"><span></span><span></span><span data-sort="id">ID</span><span data-sort="name">Name</span><span data-sort="n">Elems</span></div>
+              <div id="d3-parts"></div>
+              <div class="muted ptip">Click = select · Ctrl/Shift = multi · double-click = show only · eye / ghost per part</div>
+            </div>
+            <div class="d3pbody" id="d3-pt-meas" hidden>
+              <div class="row"><span class="muted grow">Pick a tool in the strip, then click nodes.</span><button class="btn sm" id="d3-mclear">Clear</button></div>
+              <div id="d3-meas"></div>
+            </div>
+            <div class="d3pbody" id="d3-pt-probe" hidden><div id="d3-probe"></div></div>
+            <div class="d3pgrip" id="d3-pgrip" title="Drag to resize"></div>
+          </div>
+        </div>
+        <div class="d3time">
+          <button class="tb" id="d3-first" title="First state">⏮</button>
+          <button class="tb" id="d3-prev" title="Previous state (←)">◀</button>
+          <button class="tb play" id="d3-play" title="Play / pause (Space)"><svg class="i"><use href="#i-play"/></svg></button>
+          <button class="tb" id="d3-next" title="Next state (→)">▶</button>
+          <button class="tb" id="d3-last" title="Last state">⏭</button>
+          <input type="range" id="d3-state" min="0" max="0" value="0">
+          <span id="d3-time" class="muted"></span>
+          <select id="d3-fps" title="Playback speed"><option value="4">4 fps</option><option value="10" selected>10 fps</option><option value="25">25 fps</option></select>
+          <label class="chk" title="Loop playback"><input type="checkbox" id="d3-loop" checked>loop</label>
+          <span class="muted" id="d3-pending"></span>
+        </div>
+      </div>
+
+      <!-- ============== TABLE VIEW ============== -->
+      <div class="view" id="v-table" hidden>
+        <div class="vbar"><b id="tbl-title"></b><span class="muted" id="tbl-note"></span><span class="sp" style="flex:1"></span><button class="btn sm" id="tbl-csv">⬇ Export CSV</button></div>
+        <div id="tbl-host"></div>
+      </div>
+
+      <!-- ============== REPORT VIEW ============== -->
+      <div class="view" id="v-report" hidden>
+        <div class="rform">
+          <div class="two">
+            <label class="fld"><span>Project title</span><input id="rp-title" placeholder="e.g. Front rail crush – loop 3"></label>
+            <label class="fld"><span>Subtitle</span><input id="rp-sub" placeholder="e.g. Front crash – rail crush"></label>
+          </div>
+          <div class="two">
+            <label class="fld"><span>Prepared by</span><input id="rp-author" placeholder="Your name"></label>
+            <div class="fld"><span>Generated</span><div class="muted" style="padding:6px 0">date &amp; time stamped automatically</div></div>
+          </div>
+          <div class="fld"><span>Supplier logo</span><div class="logo-box"><div id="rp-supplier-prev" class="row"></div><span class="grow"></span><span class="btn sm filebtn">Upload…<input type="file" id="rp-supplier" accept="image/*"></span></div></div>
+          <div class="fld"><span>Customer logo</span><div class="logo-box"><div id="rp-customer-prev" class="row"></div><span class="grow"></span><span class="btn sm filebtn">Upload…<input type="file" id="rp-customer" accept="image/*"></span></div></div>
+          <label class="chk" title="Logos in the top-right corner of every 2D plot and 3D view (also in PNG exports and report images)"><input type="checkbox" id="rp-logoson" checked> Show logos on plots and 3D views</label>
+          <div class="fld"><span>PowerPoint template</span><div class="logo-box" style="flex-wrap:wrap"><div id="rp-tpl" style="flex:1;min-width:0"></div><span class="btn sm primary filebtn">Load .pptx…<input type="file" id="rp-tplfile" accept=".pptx,.potx"></span></div></div>
+          <div class="fld"><span>Layout</span><div class="lay2">
+            <label><input type="radio" name="rp-layout" value="doc" checked><div><b>Document</b><small>page with header and tables</small></div></label>
+            <label><input type="radio" name="rp-layout" value="slides" id="rp-slides"><div><b>Slides</b><small>template style, Present mode</small></div></label>
+          </div></div>
+          <div class="fld"><span>Pages to include</span><div id="rp-pages"></div></div>
+          <div class="fld"><span>Also include</span>
+            <label class="chk"><input type="checkbox" id="rp-checks" checked> Model checks (insights)</label>
+            <label class="chk"><input type="checkbox" id="rp-notes" checked> Measurements text</label>
+            <label class="chk" title="Use when your company logo is already part of the template"><input type="checkbox" id="rp-hidesup"> Hide supplier logo on slides (template has it)</label></div>
+          <div class="fld"><span>Attachments – animations &amp; media</span><div id="rp-att"></div>
+            <div><span class="btn sm filebtn">＋ Add HTML / GIF / MP4 / image…<input type="file" id="rp-attfile" multiple accept=".html,.htm,.gif,.mp4,.webm,.png,.jpg,.jpeg,.svg,.webp"></span></div></div>
+        </div>
+        <div class="rprev">
+          <div class="row"><b>Preview</b><span class="muted" id="rp-info"></span><span class="grow"></span><button class="btn sm" id="rp-preview"><svg class="i"><use href="#i-refresh"/></svg>Refresh preview</button><button class="btn primary" id="rp-gen" title="One self-contained HTML file"><svg class="i"><use href="#i-report"/></svg>Generate HTML</button><button class="btn primary" id="rp-pptx" title="PowerPoint built on your template (same slide size, masters, layouts, theme and graphics)"><svg class="i"><use href="#i-report"/></svg>Generate PowerPoint</button></div>
+          <iframe id="rp-frame" title="Report preview" sandbox="allow-scripts"></iframe>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside id="right">
+    <div class="acc open" id="acc-curves">
+      <button class="ah"><svg class="i"><use href="#i-curves"/></svg>Curves <span class="muted" id="curvecount" style="font-weight:400;font-size:12px"></span><svg class="i chv"><use href="#i-chev"/></svg></button>
+      <div class="ab">
+        <div id="curves"></div>
+        <div id="nocurves">Pick a variable in the Project Explorer and an entity, then <b>Add curve</b>.</div>
+        <div class="two"><button class="btn" id="cv-add">Add Curve</button><button class="btn" id="cv-clear">Remove All</button></div>
+        <div class="row"><button class="btn sm" id="cv-selall">Select all</button><button class="btn sm" id="cv-copy">Copy to…</button><span class="grow"></span><button class="btn sm danger" id="cv-del">Delete</button></div>
+      </div>
+    </div>
+    <div class="acc open" id="acc-stats">
+      <button class="ah"><svg class="i"><use href="#i-sigma"/></svg>Statistics &amp; Insights<span class="badge" id="insbadge" hidden></span><svg class="i chv"><use href="#i-chev"/></svg></button>
+      <div class="ab flush">
+        <div class="btabs"><button class="on" data-bt="stats">Statistics</button><button data-bt="ins">Insights</button><button data-bt="info">Curve Info</button></div>
+        <div class="bbody" id="bp-stats"></div>
+        <div class="bbody" id="bp-ins" hidden></div>
+        <div class="bbody" id="bp-info" hidden></div>
+      </div>
+    </div>
+    <div class="acc" id="acc-style">
+      <button class="ah"><svg class="i"><use href="#i-palette"/></svg>Plot Settings<span class="muted" id="ps-for" style="font-weight:400;font-size:12px;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span><svg class="i chv"><use href="#i-chev"/></svg></button>
+      <div class="ab flush">
+        <div class="ps">
+          <label>Line Width</label><select id="ps-width"><option value="1">1.0</option><option value="1.5">1.5</option><option value="1.8">1.8</option><option value="2">2.0</option><option value="2.5">2.5</option><option value="3">3.0</option><option value="4">4.0</option></select>
+          <label>Line Style</label><select id="ps-dash"><option value="solid">Solid</option><option value="dash">Dashed</option><option value="dot">Dotted</option><option value="dashdot">Dash-dot</option></select>
+          <label>Color</label><div class="row"><input type="color" id="ps-color"><button class="btn sm" id="ps-legreset" title="Put the legend back top-right">Legend ↗</button></div>
+          <div class="chk"><label><input type="checkbox" id="ps-grid" checked> Show Grid</label><label><input type="checkbox" id="ps-legend" checked> Legend</label><label><input type="checkbox" id="ps-time"> Time colour</label></div>
+        </div>
+      </div>
+    </div>
+    <div class="acc" id="acc-preview">
+      <button class="ah"><svg class="i"><use href="#i-cube"/></svg>3D Preview<span class="muted" id="pv-t" style="font-weight:400;font-size:12px"></span><svg class="i chv"><use href="#i-chev"/></svg></button>
+      <div class="ab flush"><div id="pv-host" title="Open Model View"><canvas id="pv-canvas"></canvas></div></div>
+    </div>
+    <div class="acc" id="acc-filters">
+      <button class="ah"><svg class="i"><use href="#i-funnel"/></svg>Filters<svg class="i chv"><use href="#i-chev"/></svg></button>
+      <div class="ab">
+        <div class="fr"><span>Hide originals</span><label class="switch" style="justify-self:end"><input type="checkbox" id="f-hide"><i></i></label></div>
+        <div class="fr"><span>Filter Type</span><select id="f-type"><option value="cfc">CFC (J211)</option><option value="lp">Butterworth</option><option value="ma">Moving avg</option><option value="tr">Time range</option></select></div>
+        <div id="f-params" style="display:flex;flex-direction:column;gap:8px"></div>
+        <div class="two"><button class="btn primary" id="f-apply">Apply</button><button class="btn" id="f-reset" title="Undo the last filter">Reset</button></div>
+        <div class="note" id="f-note">Time units are read from the curve.</div>
+      </div>
+    </div>
+    <div class="acc" id="acc-math">
+      <button class="ah"><svg class="i"><use href="#i-fx"/></svg>Math Operations<svg class="i chv"><use href="#i-chev"/></svg></button>
+      <div class="ab">
+        <select id="op"></select>
+        <div class="note" id="ophelp"></div>
+        <div id="params" style="display:flex;flex-direction:column;gap:8px"></div>
+        <div class="row"><label class="chk grow"><input type="checkbox" id="hidesrc"> hide inputs</label><button class="btn primary" id="apply">Apply</button></div>
+      </div>
+    </div>
+    <div class="acc" id="acc-measure">
+      <button class="ah"><svg class="i"><use href="#i-ruler"/></svg>Measure<svg class="i chv"><use href="#i-chev"/></svg></button>
+      <div class="ab">
+        <div class="two"><button class="btn" id="stats">Statistics</button><button class="btn" id="crush">Crush metrics</button></div>
+        <input id="stroke" placeholder="stroke limit in x-axis units (optional)">
+        <pre id="out"></pre>
+        <div class="row"><span class="note grow">Values in the axis units shown.</span><button class="btn sm" id="clearout">Clear</button></div>
+      </div>
+    </div>
+    <div class="acc" id="acc-units">
+      <button class="ah"><svg class="i"><use href="#i-scale"/></svg>Units<svg class="i chv"><use href="#i-chev"/></svg></button>
+      <div class="ab">
+        <div class="note">Model unit system of the run (how LS-DYNA values are read):</div>
+        <div class="fr" style="grid-template-columns:1fr"><select id="u-run"></select></div>
+        <div class="fr" style="grid-template-columns:1fr"><select id="u-sys"></select></div>
+        <div class="note">Display units for this plot:</div>
+        <div class="fr"><span>X axis</span><select id="u-x"></select></div>
+        <div class="fr"><span>Y axis</span><select id="u-y"></select></div>
+        <div class="fr" id="u-y2row"><span>Y₂ axis</span><select id="u-y2"></select></div>
+        <div class="note">Presets (all plots):</div>
+        <div class="presets" id="u-presets"></div>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<footer class="statusbar">
+  <span>BinView v2.0</span><span class="sep"></span><span id="status">LS-DYNA Results Ready</span><span class="sep"></span>
+  <span id="readout"></span>
+  <span>Units: <b id="unitsum"></b></span><svg class="i" style="width:14px;height:14px" title="Display unit preset"><use href="#i-info"/></svg>
+  <span class="sep"></span><span class="memdot"></span><span id="mem">Memory: –</span>
+</footer>
+
+<div id="stylepop" hidden>
+  <div id="sp-name"></div>
+  <div class="lbl">Colour</div>
+  <div class="r"><div id="sp-swatches" class="r"></div><input type="color" id="sp-color" title="Custom colour"></div>
+  <div class="lbl">Line</div><div class="r" id="sp-dash"></div>
+  <div class="lbl">Width</div><div class="r" id="sp-width"></div>
+</div>
+
+
+<dialog id="d3fringe">
+  <h3>Fringe settings</h3>
+  <div class="fgrid">
+    <span>Range</span>
+    <div class="col">
+      <label class="chk"><input type="radio" name="fr-mode" value="state" checked> Auto – each state</label>
+      <label class="chk"><input type="radio" name="fr-mode" value="all"> Auto – over all states <small class="muted">(reads every state once)</small></label>
+      <label class="chk"><input type="radio" name="fr-mode" value="lock"> Keep the current range</label>
+      <label class="chk"><input type="radio" name="fr-mode" value="manual"> Manual:</label>
+      <div class="row"><input id="fr-min" placeholder="min" style="width:110px"><span>to</span><input id="fr-max" placeholder="max" style="width:110px"><span class="muted" id="fr-unit"></span></div>
+      <label class="chk"><input type="checkbox" id="fr-same" checked> Same range in all views (for comparing runs)</label>
+    </div>
+    <span>Bands</span>
+    <div class="row"><select id="fr-levels"><option value="0">Smooth</option><option value="4">4</option><option value="6">6</option><option value="8">8</option><option value="10">10</option><option value="12">12</option><option value="16">16</option><option value="20">20</option></select></div>
+    <span>Colours</span>
+    <div class="col">
+      <div class="row"><select id="fr-cmap"></select><label class="chk"><input type="checkbox" id="fr-rev"> reverse</label></div>
+      <div class="row" id="fr-custom"><span class="muted">Custom:</span><input type="color" value="#0000ff"><input type="color" value="#00ffff"><input type="color" value="#00ff00"><input type="color" value="#ffff00"><input type="color" value="#ff0000"><button class="btn sm" id="fr-usecustom">Use</button></div>
+      <canvas id="fr-prev" width="400" height="16"></canvas>
+    </div>
+    <span>Outside range</span>
+    <div class="col">
+      <div class="row"><label class="chk"><input type="checkbox" id="fr-above"> above max in</label><input type="color" id="fr-abovec" value="#c800c8"><span class="muted">e.g. above yield</span></div>
+      <div class="row"><label class="chk"><input type="checkbox" id="fr-below"> below min in</label><input type="color" id="fr-belowc" value="#9aa0a6"></div>
+    </div>
+    <span>Numbers</span>
+    <div class="row"><select id="fr-fmt"><option value="auto">Automatic</option><option value="fixed">Fixed decimals</option><option value="sci">Scientific</option></select><select id="fr-dec"><option>0</option><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div>
+    <span>Background</span>
+    <div class="row"><select id="fr-bg"><option value="theme">Theme</option><option value="white">White</option><option value="black">Black</option><option value="custom">Custom</option></select><input type="color" id="fr-bgc" value="#e8eef5"></div>
+  </div>
+  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn primary" id="fr-apply">Apply</button><button class="btn" id="fr-close">Close</button></div>
+</dialog>
+<dialog id="axesdlg">
+  <h2>Axes</h2>
+  <div class="muted">Leave min/max empty for automatic; values are in the units shown. Double-click any axis on the chart to open this.</div>
+  <div class="axgrid">
+    <span class="hd"></span><span class="hd">Label</span><span class="hd">Min</span><span class="hd">Max</span><span class="hd">Unit</span>
+    <div class="axrow" id="ax-x"><span class="an">X</span><input class="lab"><input class="mn" inputmode="decimal"><input class="mx" inputmode="decimal"><span class="un"></span></div>
+    <div class="axrow" id="ax-y"><span class="an">Y</span><input class="lab"><input class="mn" inputmode="decimal"><input class="mx" inputmode="decimal"><span class="un"></span></div>
+    <div class="axrow" id="ax-y2"><span class="an">Y₂</span><input class="lab"><input class="mn" inputmode="decimal"><input class="mx" inputmode="decimal"><span class="un"></span></div>
+  </div>
+  <label class="fld" style="display:flex;flex-direction:column;gap:4px;margin-bottom:14px"><span class="muted" style="font-size:11px;font-weight:700">CHART TITLE</span><input id="ax-title"></label>
+  <div class="row"><button class="btn sm" id="ax-auto">All automatic</button><span class="grow"></span><button class="btn" id="ax-cancel">Cancel</button><button class="btn primary" id="ax-apply">Apply</button></div>
+</dialog>
+
+<dialog id="settingsdlg">
+  <h2>Settings</h2>
+  <div class="sgrid">
+    <span>Theme</span><div class="row"><label class="chk"><input type="radio" name="st-theme" value="dark"> Dark</label><label class="chk"><input type="radio" name="st-theme" value="light"> Light</label></div>
+    <span>Accent colour</span><div class="sw-acc" id="st-accent">
+      <button data-acc="blue" style="background:#1e88e5" title="Blue"></button><button data-acc="green" style="background:#8cbd22" title="Green"></button>
+      <button data-acc="teal" style="background:#14b8a6" title="Teal"></button><button data-acc="orange" style="background:#f97316" title="Orange"></button></div>
+    <span>Default model units</span><select id="defsys"></select>
+    <span>Display preset</span><select id="st-preset"></select>
+    <span>Logos</span><div class="row"><span class="muted grow" id="st-logos"></span><button class="btn sm" id="st-clearlogos" title="Remove the supplier and customer logos saved on this computer">Remove saved logos</button></div>
+  </div>
+  <div class="row"><span class="muted grow">Saved on this computer.</span><button class="btn primary" id="st-close">Done</button></div>
+</dialog>
+
+<dialog id="aboutdlg">
+  <h2>BinView v2.0</h2>
+  <p class="muted" style="margin-top:0">LS-DYNA binout result viewer · one HTML file, works offline, files never leave this computer.</p>
+  <ul>
+    <li><b>Open</b> binout files of a run, or a folder (each sub-folder becomes a run). Set the model unit system in <i>Units</i>.</li>
+    <li><b>Project Explorer:</b> run → database → variable. Pick entities in the <b>Entity Browser</b>, then <i>Add curve</i> (or double-click).</li>
+    <li><b>Plot:</b> click a curve to pin a data tip · drag = zoom · <kbd>Shift</kbd>+drag = pan · wheel = zoom · double-click = fit · double-click an axis to set its range · drag the legend.</li>
+    <li><b>Two y axes</b> happen automatically for different quantities; <b>L/R</b> switches. Cross-plot then Integrate gives energy vs displacement.</li>
+    <li><b>Filters</b> (CFC, Butterworth, moving average, time range) read time units from the curve; <i>Reset</i> undoes the last filter.</li>
+    <li><b>Model View:</b> nodout nodes in 3D, coloured by results, with time playback.</li>
+    <li><b>D3plot:</b> open d3plot, d3plot01 … for 3D fringe plots; open several runs to compare them side by side (linked camera, time and colour range). <i>Fringe…</i> or a click on the legend sets range and colours. Navigation like CAE tools (choose LS-PrePost, HyperView or ANSA bindings); middle-click sets the rotation centre. Click tools: probe, coordinates, distance, angle, note.</li><li><b>Report:</b> project, author, PowerPoint template, attachments → one HTML file and/or a PowerPoint (.pptx) built on your template.</li><li><b>Plot size:</b> <i>Size</i> picks Fill space, 16:9, 4:3 or Square, always fitted so the axes stay visible; the pane buttons (<kbd>[</kbd> <kbd>]</kbd>) hide the side panes; <kbd>\</kbd> folds the plot toolbar; <kbd>M</kbd> = focus mode (plot only).</li>
+    <li><b>Save</b> stores a session file (pages, curves, styles); <i>Open → Open session</i> restores it.</li>
+    <li>Keys: <kbd>F</kbd> fit, <kbd>G</kbd> grid, <kbd>L</kbd> legend, <kbd>T</kbd> time colour, <kbd>Del</kbd> delete curves, <kbd>Ctrl+S</kbd> save, <kbd>Ctrl+O</kbd> open, <kbd>Ctrl+E</kbd> CSV.</li>
+  </ul>
+  <div class="row"><span class="grow"></span><button class="btn primary" id="ab-close">Close</button></div>
+</dialog>
+
+<script>/*@UNITS@*/</script>
+<script>/*@CORE@*/</script>
+<script>/*@PLOT@*/</script>
+<script>/*@TEMPLATE@*/</script>
+<script>/*@PPTX@*/</script>
+<script>/*@REPORT@*/</script>
+<script>/*@MODEL@*/</script>
+<script>/*@D3PLOT@*/</script>
+<script>/*@D3VIEW@*/</script>
+<script>/*@APP@*/</script>
+</body>
+</html>

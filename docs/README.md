@@ -1,0 +1,12 @@
+# BinView documentation
+
+| Guide | What it covers |
+|---|---|
+| [Getting started](getting-started.md) | Opening runs, the screen layout, keyboard shortcuts, sessions |
+| [Plotting binout data](plotting.md) | Explorer, entity browser, curves, axes, legend, data tips, notes, layouts, export |
+| [Units, filters, math and crash metrics](filters-math-units.md) | Unit systems, CFC filters, curve math, force–displacement and energy, insights |
+| [d3plot viewer](d3plot.md) | 3D results, fringe settings, comparing runs, navigation, parts, measurements |
+| [Reports](reports.md) | HTML and PowerPoint reports, templates, logos, attachments |
+| [Architecture and file formats](architecture.md) | Modules, data model, binout and d3plot readers, rendering, PowerPoint writer |
+| [Building and testing](testing.md) | Build script, test suite, CI |
+| [Hosting on GitHub Pages](hosting.md) | Publishing the app, privacy, updating |
