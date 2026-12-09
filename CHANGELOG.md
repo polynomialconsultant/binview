@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.1 – citation (Dec 2026)
+
+- CITATION.cff and a Citing section in the README; releases are archived on Zenodo with a DOI.
+- Documentation screenshots use a neutral example supplier logo.
+
 ## 2.1 – d3plot (Nov 2026)
 
 - **d3plot reader** written from the LS-DYNA database manual: single and double precision, solids, thick shells, beams,

@@ -5,10 +5,11 @@ type: software
 authors:
   - given-names: "Pradeep Prakash"
     family-names: "Borate"
+    affiliation: "Independent Researcher"
 repository-code: "https://github.com/polynomialconsultant/binview"
 url: "https://polynomialconsultant.github.io/binview/"
 license: MIT
-version: "2.1.0"
+version: "2.1.1"
 date-released: "2026-12-09"
 keywords:
   - LS-DYNA
