@@ -1630,7 +1630,15 @@
 
   // ------------------------------------------------------------- wiring
   function menu(btnSel, menuSel) {
-    $(btnSel).onclick = (e) => { e.stopPropagation(); const m = $(menuSel), was = m.hidden; $$(".menu").forEach((x) => (x.hidden = true)); m.hidden = !was; };
+    $(btnSel).onclick = (e) => {
+      e.stopPropagation(); const m = $(menuSel), was = m.hidden; $$(".menu").forEach((x) => (x.hidden = true)); m.hidden = !was;
+      if (m.hidden) return;
+      // the toolbar clips its overflow, so place the menu against the window, under its button group
+      const anchor = (e.currentTarget.closest(".split,.tbwrap") || e.currentTarget).getBoundingClientRect();
+      Object.assign(m.style, { position: "fixed", top: `${anchor.bottom + 2}px`, left: "0px", zIndex: 1000 });
+      const w = m.offsetWidth;
+      m.style.left = `${Math.max(4, Math.min(anchor.left, innerWidth - w - 4))}px`;
+    };
   }
   function act(a) {
     $$(".menu").forEach((x) => (x.hidden = true));
@@ -1727,6 +1735,7 @@
     menu("#rb-open-caret", "#m-open"); menu("#rb-export", "#m-export"); menu("#tb-pointer-caret", "#m-tips");
     $$("[data-act]").forEach((b) => (b.onclick = () => act(b.dataset.act)));
     document.addEventListener("click", (e) => { if (!e.target.closest(".menu,.split,.tbwrap")) $$(".menu").forEach((x) => (x.hidden = true)); });
+    addEventListener("resize", () => $$(".menu").forEach((x) => (x.hidden = true)));
     $("#rb-save").onclick = saveSession;
     $("#rb-plot").onclick = () => plotSelected();
     $("#rb-report").onclick = () => showView("report");
