@@ -74,6 +74,31 @@ Each run checks the state count and times, plus random samples of:
 
 It also prints the display-mesh counts.
 
+## Radioss animation tests
+
+The OpenRadioss / OpenCourant animation reader is checked against OpenCourant's own `anim_to_vtk` converter. The
+test model in `tests/radioss/` was written for BinView (MIT):
+- a solid bar and a shell strip in tension, in which shells fail and are deleted;
+- its animation files and the converter's output are committed, so the test needs no solver.
+
+```
+mkdir -p rad/vtk && tar xzf tests/radioss/reference_vtk.tar.gz -C rad/vtk
+node tests/radioss/dump.js tests/radioss/run rad/out
+python tests/radioss/compare.py rad/vtk rad/out        # needs numpy
+```
+
+For every state it compares:
+- node and element IDs, part IDs and deletion flags (exact);
+- coordinates, displacement and velocity;
+- shell stress components (upper and lower), von Mises and max principal stress (max of layers);
+- shell plastic strain (upper, lower, max of layers) and thickness;
+- solid von Mises, pressure, max principal stress and stress ZZ, plus solid plastic strain.
+
+Max principal stress catches any mix-up in the order of the shear components. The tolerance is 1e-5 relative; the
+converter writes about 6 significant digits. [tests/radioss/README.md](../tests/radioss/README.md) explains how to
+regenerate the files with OpenCourant. The same check was run on the OpenRadioss *Bumper Beam* example, which isn't
+stored here because of its licence (CC BY-NC 4.0).
+
 ## Python version
 
 ```
@@ -85,7 +110,7 @@ BINOUT_SAMPLE=../sample/LS-DYNA-sample/binout QT_QPA_PLATFORM=offscreen python -
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every push and pull request:
-1. **web:** rebuild, check that the committed build is current, then the binout and d3plot tests.
+1. **web:** rebuild, check that the committed build is current, then the binout, d3plot and Radioss animation tests.
 2. **python:** the Python version's tests with an offscreen Qt platform.
 
 ## Manual browser checks

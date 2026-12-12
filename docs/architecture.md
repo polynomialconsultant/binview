@@ -13,6 +13,7 @@ web/
   report.js       BVReport   HTML report renderer (document / slides / present)
   modelview.js    BVModel    nodout point-cloud view (Model View tab)
   d3plot.js       BVD3       d3plot reader and display-mesh builder
+  radanim.js      BVRad      OpenRadioss / OpenCourant animation reader (same interface as the d3plot reader)
   d3view.js       BVD3View   WebGL2 viewer: fringes, colour maps, navigation, picking, overlay
   app.js          BVApp      the user interface: state, explorer, pages, panels, d3plot tab, report tab
   index.src.html             layout, styles and icons, with /*@TAG@*/ slots for the modules
@@ -76,6 +77,36 @@ The **display mesh** (`buildMesh`) is built once:
 - beams become lines.
 
 Every vertex stores `(node index, element index)`.
+
+## Radioss animation reader
+
+OpenRadioss and OpenCourant write one big-endian file per output state (`jobA001`, `jobA002` …). The reader (`radanim.js`)
+works from the file layout and exposes the same model interface as the d3plot reader, so the viewer, parts panel,
+probe, measurements and reports need no changes.
+
+1. **Header:** a format number (`0x542c` in current versions), the time, three 81-character titles and ten flags:
+   mass, numbering, 3D, 1D, hierarchy, time-history lists, SPH and others.
+2. **2D section:**
+   - node and facet counts, then deformed coordinates;
+   - 4-node connectivity, deletion bytes, cumulative part ends, part names (`id:title`), nodal normals;
+   - function names, nodal and element scalars, nodal vectors;
+   - shell tensors (xx, yy, xy per element);
+   - optional masses, user node and element IDs, and part hierarchy.
+3. **3D section** (if flagged): 8-node connectivity, deletion, parts, element scalars, tensors (xx, yy, zz, xy, zx, yz),
+   masses, IDs.
+4. **1D section** (if flagged): 2-node connectivity, deletion, parts, element scalars, torsors (9 values), skews,
+   masses, IDs.
+
+Every block's offset follows from the counts, so opening a run reads only the counts and names of each file. The
+geometry comes from the first file. A state's coordinates or one result are then read with `File.slice` when shown,
+and kept in the same kind of LRU cache as for d3plots.
+
+How results are mapped:
+- Result names decide the mapping: *Stress (upper/lower/layer n)* becomes stress by layer, and *Plastic Strain* or
+  *Plast Strn …* becomes plastic strain. Other names are offered as they are.
+- Rigid walls and sections, which Radioss writes as extra 2D parts, are drawn without results.
+- Displacement is the current coordinates minus those of the first state, as for d3plots. Radioss reports zero
+  displacement for display-only nodes, which don't belong to the model.
 
 ## WebGL viewer
 

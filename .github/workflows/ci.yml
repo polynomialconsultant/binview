@@ -39,6 +39,13 @@ jobs:
       - name: d3plot reader against lasso-python
         run: node tests/test_d3.js fixtures/A fixtures/A_family fixtures/B fixtures/C fixtures/B64
 
+      - name: Radioss animation reader against OpenCourant anim_to_vtk
+        run: |
+          pip install numpy
+          mkdir -p rad/vtk && tar xzf tests/radioss/reference_vtk.tar.gz -C rad/vtk
+          node tests/radioss/dump.js tests/radioss/run rad/out
+          python tests/radioss/compare.py rad/vtk rad/out
+
   python:
     name: Python version – tests
     runs-on: ubuntu-latest

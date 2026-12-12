@@ -892,7 +892,7 @@ table.stab .cdot { width: 8px; height: 8px; margin-right: 5px; }
         </div>
         <div id="plotarea"><div id="plots">
           <div id="empty">
-            <div class="drop"><div class="big">Drop binout or d3plot files, or a folder of runs, here</div><div>or use <b>File → Open binout files…</b>. Files never leave this computer.</div></div>
+            <div class="drop"><div class="big">Drop binout, d3plot or Radioss animation files, or a folder of runs, here</div><div>or use <b>File → Open binout files…</b>. Files never leave this computer.</div></div>
             <div>Click a curve to pin a data tip · drag = zoom · <kbd>Shift</kbd>+drag = pan · wheel = zoom · double-click = fit · double-click an axis to set its range</div>
           </div>
         </div></div>
@@ -951,7 +951,7 @@ table.stab .cdot { width: 8px; height: 8px; margin-right: 5px; }
               <div class="muted" id="d3-navhint"></div>
             </div>
           </div>
-          <div id="d3-grid" class="l1"><div id="d3-empty"><div class="big">Open a d3plot</div><div>Select <b>d3plot, d3plot01, d3plot02 …</b> with <b>File → Open binout files…</b> (or <b>Open folder of runs…</b>), or drop them here.<br>Open several runs to compare them side by side.<br>Files are read in place and never leave this computer.</div></div></div>
+          <div id="d3-grid" class="l1"><div id="d3-empty"><div class="big">Open 3D results</div><div>Select an LS-DYNA <b>d3plot, d3plot01 …</b> family or OpenRadioss / OpenCourant animation files <b>jobA001, jobA002 …</b> with <b>File → Open binout files…</b> (or <b>Open folder of runs…</b>), or drop them here.<br>Open several runs to compare them side by side.<br>Files are read in place and never leave this computer.</div></div></div>
           <div class="d3panel" id="d3-panel">
             <div class="d3ptabs"><button class="on" data-pt="parts">Parts <span class="muted" id="d3-pcount"></span></button><button data-pt="meas">Measure <span class="muted" id="d3-mcount"></span></button><button data-pt="probe">Probe</button></div>
             <div class="d3pbody" id="d3-pt-parts">
@@ -1195,10 +1195,10 @@ table.stab .cdot { width: 8px; height: 8px; margin-right: 5px; }
 
 <dialog id="aboutdlg">
   <h2>BinView v2.2</h2>
-  <p class="muted" style="margin-top:0">LS-DYNA post-processor for binout and d3plot · one HTML file, works offline, files never leave this computer.</p>
+  <p class="muted" style="margin-top:0">LS-DYNA post-processor for binout and d3plot, plus OpenRadioss / OpenCourant animation files · one HTML file, works offline, files never leave this computer.</p>
   <ul>
     <li><b>Menus:</b> every command is in the menu bar (File, Edit, View, Plot, Model, Report, Tools, Window, Help). The toolbar shows the tools of the current tab; hover a button for its name.</li>
-    <li><b>Open:</b> <i>File → Open binout files…</i> for a run's binout or a d3plot family, <i>File → Open folder of runs…</i> for several runs (each sub-folder is a run), or drop files on the window. Set each run's model unit system under <i>Tools → Units</i>.</li>
+    <li><b>Open:</b> <i>File → Open binout files…</i> for a run's binout, a d3plot family or Radioss animation files (<code>jobA001</code> …), <i>File → Open folder of runs…</i> for several runs (each sub-folder is a run), or drop files on the window. Set each run's model unit system under <i>Tools → Units</i>.</li>
     <li><b>Project Explorer:</b> run → database → variable. Pick entities in the <b>Entity Browser</b>, then <i>Add curve</i> (or double-click).</li>
     <li><b>Plot:</b> click a curve to pin a data tip · drag = zoom · <kbd>Shift</kbd>+drag = pan · wheel = zoom · double-click = fit · double-click an axis to set its range · drag the legend.</li>
     <li><b>Two y axes</b> happen automatically for different quantities; <b>L/R</b> switches. Cross-plot then Integrate gives energy vs displacement.</li>
@@ -1220,6 +1220,7 @@ table.stab .cdot { width: 8px; height: 8px; margin-right: 5px; }
 <script>/*@REPORT@*/</script>
 <script>/*@MODEL@*/</script>
 <script>/*@D3PLOT@*/</script>
+<script>/*@RADANIM@*/</script>
 <script>/*@D3VIEW@*/</script>
 <script>/*@APP@*/</script>
 </body>

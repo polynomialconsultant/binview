@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **OpenRadioss / OpenCourant animation files** (`jobA001`, `jobA002` …) open natively in the 3D view, with no
+  conversion. The reader (`web/radanim.js`) is written from the file layout. It reads:
+  - shells, solids and 1D elements (springs, spot welds, beams), parts and user IDs;
+  - rigid walls and sections, drawn as geometry;
+  - element deletion;
+  - stresses by layer, plastic strain, thickness, velocity and any other written vector or scalar.
+  It is checked state by state against OpenCourant's `anim_to_vtk` on the Bumper Beam example and on a new test
+  model in `tests/radioss/`, which CI now runs.
+- Opening a run folder skips the other Radioss files (`.rad`, `.out`, `.rst`, `T01`) instead of offering them to the binout reader.
+- The probe shows "–" for elements that have no value for the current result.
 - d3plot families with a prefix now open (`job.d3plot`, `job.d3plot01` …, as written by LS-DYNA with `d3plot=` or by the Vortex-Radioss converter for OpenRadioss/OpenCourant results). Several families in one folder open as separate runs, labelled by their prefix.
 
 ## 2.2.0 – desktop look (Dec 2026)

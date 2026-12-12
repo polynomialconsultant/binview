@@ -16,6 +16,9 @@ which have no results; user IDs; part titles; element and node deletion.
 
 Not read: femzip-compressed files, SPH and airbag particles, CFD data. Higher-order elements are drawn using their corner nodes.
 
+The same tab also opens OpenRadioss / OpenCourant animation files (`jobA001`, `jobA002` …). See
+[OpenRadioss and OpenCourant](radioss.md).
+
 ## Screen layout
 
 | Area | Contents |

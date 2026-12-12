@@ -1101,7 +1101,7 @@
     for (const f of files) {
       const rel = f.webkitRelativePath || f._rel || "", dir = rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : "";
       // one family per folder and file prefix, so job_a.d3plot* and job_b.d3plot* in one folder are two runs
-      const pre = BVD3.d3plotPrefix(f.name), key = `${dir}|${pre}`;
+      const rad = BVRad.isAnimName(f.name), pre = rad ? BVRad.animPrefix(f.name) : BVD3.d3plotPrefix(f.name), key = `${dir}|${rad ? "A" : "D"}|${pre}`;
       if (!g.has(key)) g.set(key, [pre || (dir ? dir.split("/").pop() : "d3plot"), []]);
       g.get(key)[1].push(f);
     }
@@ -1110,15 +1110,16 @@
   async function openD3(groups) {
     const added = [];
     for (const [label0, files] of groups) {
-      busy(true, `Reading ${label0} geometry…`, 0.05); status(`Reading d3plot ${label0}…`, "busy");
+      busy(true, `Reading ${label0} geometry…`, 0.05); status(`Reading ${label0}…`, "busy");
       try {
         const t0 = performance.now();
-        const d = await BVD3.D3plot.open(files, (f) => busy(true, `Indexing ${label0}…`, f));
+        const rad = files.every((f) => BVRad.isAnimName(f.name));
+        const d = await (rad ? BVRad.RadAnim : BVD3.D3plot).open(files, (f) => busy(true, `Indexing ${label0}…`, f));
         busy(true, "Building display mesh…", 0.95);
         const mesh = BVD3.buildMesh(d);
         let label = label0, k = 2; while (S.d3.has(label)) label = `${label0} (${k++})`;
         S.d3.set(label, { d, mesh, system: S.settings.defsys }); added.push(label);
-        status(`d3plot ${label}: ${d.summary()} – ${files.length} file(s), opened in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+        status(`${rad ? "Radioss" : "d3plot"} ${label}: ${d.summary()} – ${files.length} file(s), opened in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
       } catch (e) { status(`${label0}: ${e.message}`, "err"); console.error(e); }
     }
     busy(false);
@@ -1502,12 +1503,12 @@
     if (!r || !hit) { box.innerHTML = `<span class="muted">Click the model to read an element and its nearest node.</span>`; return; }
     const d = r.d, res = d3Res(r), u = d3Unit(r, res), s = vp.s, has = d.states.length > 0;
     let ev = "", nv = "";
-    if (has && res.loc === "elem") { const a = await d.elemScalar(s, res.key, D3S.layer); ev = d3Fmt(a[hit.g] * u.k); }
+    if (has && res.loc === "elem") { const a = await d.elemScalar(s, res.key, D3S.layer); ev = Number.isNaN(a[hit.g]) ? "–" : d3Fmt(a[hit.g] * u.k); }
     if (has && res.loc === "node") { const a = await d.nodeScalar(s, res.key); nv = d3Fmt(a[hit.node] * u.k); }
     const X = has ? await d.coords(s) : d.X0, L = d3Unit(r, { dim: "length", key: "x" }), n = hit.node;
     const tname = { shell: "Shell", solid: "Solid", tshell: "Thick shell", beam: "Beam" }[hit.type];
     box.innerHTML = `<div class="kv2"><span class="muted">${tname}</span><b>${hit.id}</b><span class="muted">Part</span><b>${hit.part.id}${hit.part.title ? ` ${escapeHtml(hit.part.title)}` : ""}</b>
-      ${ev !== "" ? `<span class="muted">${escapeHtml(res.label)}</span><b>${ev} ${escapeHtml(u.label)}</b>` : ""}
+      ${ev !== "" ? `<span class="muted">${escapeHtml(res.label)}</span><b>${ev}${ev === "–" ? "" : ` ${escapeHtml(u.label)}`}</b>` : ""}
       <span class="muted">Node</span><b>${d.nodeIds[n]}</b>${nv !== "" ? `<span class="muted">${escapeHtml(res.label)}</span><b>${nv} ${escapeHtml(u.label)}</b>` : ""}
       <span class="muted">x, y, z</span><b>${[0, 1, 2].map((k) => fmtNum(X[3 * n + k] * L.k)).join(", ")} ${L.label}</b></div>
       <div class="row" style="flex-wrap:wrap">${has && res.loc === "elem" ? `<button class="btn sm" id="d3-he">Plot element history</button>` : ""}${has && d.h.iu ? `<button class="btn sm" id="d3-hn">Plot node ${res.loc === "node" ? escapeHtml(res.label.toLowerCase()) : "displacement"}</button>` : ""}</div>`;
@@ -1746,13 +1747,17 @@
     $("#ab-close").onclick = () => $("#aboutdlg").close();
 
     // files
+    // 3D results: LS-DYNA d3plot families and OpenRadioss / OpenCourant animation files (jobA001 …)
+    const isMesh = (n) => BVD3.isD3plotName(n) || BVRad.isAnimName(n);
+    // other files of a Radioss run that are not read (yet): input decks, listings, restarts, time history
+    const radAux = (n) => /(T\d{2}|_\d{4}\.(rad|out)|_\d{4}_\d{4}\.rst|\.vtk|\.csv)$/i.test(n);
     const openAny = (all) => {
-      const d3 = all.filter((x) => BVD3.isD3plotName(x.name)), bin = all.filter((x) => !BVD3.isD3plotName(x.name));
+      const d3 = all.filter((x) => isMesh(x.name)), bin = all.filter((x) => !isMesh(x.name) && !radAux(x.name));
       if (bin.length) openRuns(groupFiles(bin));
       if (d3.length) openD3(d3groups(d3));
     };
     $("#fileinput").onchange = (e) => { const f = [...e.target.files]; e.target.value = ""; openAny(f); };
-    $("#dirinput").onchange = (e) => { const f = [...e.target.files].filter((x) => /^binout\d*$/i.test(x.name) || BVD3.isD3plotName(x.name)); e.target.value = ""; if (!f.length) return status("No binout* or d3plot* files in that folder", "err"); openAny(f); };
+    $("#dirinput").onchange = (e) => { const f = [...e.target.files].filter((x) => /^binout\d*$/i.test(x.name) || isMesh(x.name)); e.target.value = ""; if (!f.length) return status("No binout, d3plot or Radioss animation (A001 …) files in that folder", "err"); openAny(f); };
     $("#csvinput").onchange = (e) => { importCSV([...e.target.files]); e.target.value = ""; };
     $("#sessinput").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) loadSession(f); };
     document.addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("dropping"); });
@@ -1761,9 +1766,9 @@
       e.preventDefault(); document.body.classList.remove("dropping");
       const files = await droppedFiles(e.dataTransfer);
       const csv = files.filter((f) => /\.csv$/i.test(f.name)), bin = files.filter((f) => /^binout\d*$/i.test(f.name)), ses = files.filter((f) => /bvsession|\.json$/i.test(f.name));
-      const d3 = files.filter((f) => BVD3.isD3plotName(f.name));
+      const d3 = files.filter((f) => isMesh(f.name));
       if (csv.length) importCSV(csv); if (bin.length) openRuns(groupFiles(bin)); if (ses.length) loadSession(ses[0]); if (d3.length) openD3(d3groups(d3));
-      if (!csv.length && !bin.length && !ses.length && !d3.length) status("Drop binout or d3plot files, a folder containing them, CSV or a session file", "err");
+      if (!csv.length && !bin.length && !ses.length && !d3.length) status("Drop binout, d3plot or Radioss animation (A001 …) files, a folder containing them, CSV or a session file", "err");
     });
 
     // d3plot view
