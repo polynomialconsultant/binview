@@ -14,7 +14,7 @@ Either way, files you open are read by your browser on your computer. Nothing is
 |---|---|
 | A binout run | **File → Open binout files…** (or the open button) → select `binout` or all of `binout0000`, `binout0001` … |
 | Several runs | **File → Open folder of runs…**: every sub-folder that contains binout files becomes a run |
-| A d3plot family | **File → Open binout files…** or **Model → Open d3plot…** → select `d3plot`, `d3plot01`, `d3plot02` … (all of them) |
+| A d3plot family | **File → Open binout files…** or **Model → Open d3plot…** → select `d3plot`, `d3plot01`, `d3plot02` … (all of them); prefixed names such as `job.d3plot01` work too |
 | Both | Select the binout and d3plot files together, or open the run folder |
 | Drag and drop | Drop files or a folder anywhere on the window |
 | CSV curves | **File → Import CSV curves…** or drop a `.csv` file; units in the header (`Force [kN]`) are recognised |

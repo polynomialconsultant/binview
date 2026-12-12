@@ -613,6 +613,8 @@ const BVD3 = (() => {
     return { tri: T.slice(0, tp), edge: E, beam: Bm, nTri: triN };
   }
 
-  return { D3plot, buildMesh, layerSet, stressVal, principalMax, isD3plotName: (n) => /^d3plot\d*$/i.test(n) };
+  return { D3plot, buildMesh, layerSet, stressVal, principalMax, // d3plot, d3plot01 … or with a prefix: job.d3plot, job.d3plot01, job_d3plot02 (LS-DYNA d3plot=…, Vortex-Radioss)
+    isD3plotName: (n) => /(^|[._-])d3plot\d*$/i.test(n),
+    d3plotPrefix: (n) => n.replace(/[._-]?d3plot\d*$/i, "") };
 })();
 if (typeof module !== "undefined") module.exports = BVD3;

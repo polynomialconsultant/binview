@@ -1100,8 +1100,9 @@
     const g = new Map();
     for (const f of files) {
       const rel = f.webkitRelativePath || f._rel || "", dir = rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : "";
-      const key = dir || "(files)";
-      if (!g.has(key)) g.set(key, [dir ? dir.split("/").pop() : "d3plot", []]);
+      // one family per folder and file prefix, so job_a.d3plot* and job_b.d3plot* in one folder are two runs
+      const pre = BVD3.d3plotPrefix(f.name), key = `${dir}|${pre}`;
+      if (!g.has(key)) g.set(key, [pre || (dir ? dir.split("/").pop() : "d3plot"), []]);
       g.get(key)[1].push(f);
     }
     return [...g.values()];

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- d3plot families with a prefix now open (`job.d3plot`, `job.d3plot01` …, as written by LS-DYNA with `d3plot=` or by the Vortex-Radioss converter for OpenRadioss/OpenCourant results). Several families in one folder open as separate runs, labelled by their prefix.
+
 ## 2.2.0 – desktop look (Dec 2026)
 
 - New interface in the style of desktop CAE tools: a menu bar (File, Edit, View, Plot, Model, Report, Tools, Window, Help),
