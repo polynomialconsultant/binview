@@ -27,7 +27,7 @@ energy next to force, goes on the right axis automatically. Click **L/R** to mov
 | Pan | `Shift`+drag, or the hand tool |
 | Fit | double-click inside, `F`, or the fit button |
 | Axis range | double-click an axis (or **Axes…**) and type, e.g. `0` to `300`; leave it empty for automatic |
-| Axis label and unit | **Axes…**; units can also be changed in the toolbar's unit menus |
+| Axis label and unit | **Axes…** (or **Plot → Axes, labels and title…**); display units are set in **Units** in the right pane |
 | Data tip | click a curve to pin a tip with its x and y values; click it again to remove it |
 | Crosshair | the `+` button shows a read-out that follows the mouse |
 | Legend | drag it anywhere; double-click it to put it back |

@@ -20,7 +20,7 @@ Not read: femzip-compressed files, SPH and airbag particles, CFD data. Higher-or
 
 | Area | Contents |
 |---|---|
-| Top bar | view layout (1, side by side, stacked, 2×2), run, result, shell layer, **Fringe**, view direction, snapshot, add to report, panel toggles |
+| Toolbar (D3plot tools) | view layout (1, side by side, stacked, 2×2), run, result, shell layer, **Fringe**, view direction, snapshot, add to report, panel toggles |
 | Tool strip (left) | click tools, left-drag modes, fit / edges / link camera / sync time, ⚙ for mouse bindings, model units and deformation scale |
 | Views | one to four views; click a view to make it the active one |
 | Model panel (right) | **Parts**, **Measure** and **Probe** tabs; drag its edge to resize it, and press `P` to hide it |
@@ -73,7 +73,7 @@ view chooses its run. Linked by default:
   intervals or termination times still line up.
 - **Colour range:** compared in SI, so runs in different unit systems share a correct common scale.
 
-**＋ Report** captures all views in one image at twice screen resolution; the camera button saves it as PNG.
+**Add the current views to the report** (report button in the toolbar, or **Model → Add views to report**) captures all views in one image at twice screen resolution; the camera button saves it as PNG.
 
 ## Navigation
 

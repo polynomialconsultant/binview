@@ -684,6 +684,7 @@ table.stab .cdot { width: 8px; height: 8px; margin-right: 5px; }
 .snote { font-size: 11px; padding: 4px 6px; }
 #acc-stats .bbody { min-height: 0; }
 .ribbon > .rbsep[hidden] { display: none; }
+#d3-empty { z-index: 3; pointer-events: none; color: #c9d3df; } #d3-empty .big { color: #fff; } #d3-empty[hidden] { display: none; }
 </style>
 </head>
 <body class="theme-light accent-blue">
@@ -799,8 +800,6 @@ table.stab .cdot { width: 8px; height: 8px; margin-right: 5px; }
   <span class="rbsep"></span>
   <div id="viewtools">
         <div class="toolbar vt" id="plotbar">
-          <button class="tb" id="tb-collapse" title="Collapse / expand the plot toolbar and value strip ( \\ )"><svg class="i chv"><use href="#i-chev"/></svg></button>
-          <span class="tbmini">Plot tools</span>
           <div class="tbbody">
           <div class="seg"><button class="on" id="tb-2d">2D</button><button id="tb-3d" title="3D model view (nodout nodes)">3D</button></div>
           <span class="tsep"></span>
@@ -893,7 +892,7 @@ table.stab .cdot { width: 8px; height: 8px; margin-right: 5px; }
         </div>
         <div id="plotarea"><div id="plots">
           <div id="empty">
-            <div class="drop"><div class="big">Drop binout or d3plot files, or a folder of runs, here</div><div>or use <b>Open</b>. Files never leave this computer.</div></div>
+            <div class="drop"><div class="big">Drop binout or d3plot files, or a folder of runs, here</div><div>or use <b>File → Open binout files…</b>. Files never leave this computer.</div></div>
             <div>Click a curve to pin a data tip · drag = zoom · <kbd>Shift</kbd>+drag = pan · wheel = zoom · double-click = fit · double-click an axis to set its range</div>
           </div>
         </div></div>
@@ -952,7 +951,7 @@ table.stab .cdot { width: 8px; height: 8px; margin-right: 5px; }
               <div class="muted" id="d3-navhint"></div>
             </div>
           </div>
-          <div id="d3-grid" class="l1"><div id="d3-empty"><div class="big">Open a d3plot</div><div>Select <b>d3plot, d3plot01, d3plot02 …</b> with <b>Open</b> (or <b>Open folder</b>), or drop them here.<br>Open several runs to compare them side by side.<br>Files are read in place and never leave this computer.</div></div></div>
+          <div id="d3-grid" class="l1"><div id="d3-empty"><div class="big">Open a d3plot</div><div>Select <b>d3plot, d3plot01, d3plot02 …</b> with <b>File → Open binout files…</b> (or <b>Open folder of runs…</b>), or drop them here.<br>Open several runs to compare them side by side.<br>Files are read in place and never leave this computer.</div></div></div>
           <div class="d3panel" id="d3-panel">
             <div class="d3ptabs"><button class="on" data-pt="parts">Parts <span class="muted" id="d3-pcount"></span></button><button data-pt="meas">Measure <span class="muted" id="d3-mcount"></span></button><button data-pt="probe">Probe</button></div>
             <div class="d3pbody" id="d3-pt-parts">
@@ -1183,7 +1182,7 @@ table.stab .cdot { width: 8px; height: 8px; margin-right: 5px; }
 <dialog id="settingsdlg">
   <h2>Settings</h2>
   <div class="sgrid">
-    <span>Theme</span><div class="row"><label class="chk"><input type="radio" name="st-theme" value="dark"> Dark</label><label class="chk"><input type="radio" name="st-theme" value="light"> Light</label></div>
+    <span>Theme</span><div class="row"><label class="chk"><input type="radio" name="st-theme" value="light"> Light</label><label class="chk"><input type="radio" name="st-theme" value="dark"> Dark</label></div>
     <span>Accent colour</span><div class="sw-acc" id="st-accent">
       <button data-acc="blue" style="background:#1e88e5" title="Blue"></button><button data-acc="green" style="background:#8cbd22" title="Green"></button>
       <button data-acc="teal" style="background:#14b8a6" title="Teal"></button><button data-acc="orange" style="background:#f97316" title="Orange"></button></div>
@@ -1196,16 +1195,18 @@ table.stab .cdot { width: 8px; height: 8px; margin-right: 5px; }
 
 <dialog id="aboutdlg">
   <h2>BinView v2.2</h2>
-  <p class="muted" style="margin-top:0">LS-DYNA binout result viewer · one HTML file, works offline, files never leave this computer.</p>
+  <p class="muted" style="margin-top:0">LS-DYNA post-processor for binout and d3plot · one HTML file, works offline, files never leave this computer.</p>
   <ul>
-    <li><b>Open</b> binout files of a run, or a folder (each sub-folder becomes a run). Set the model unit system in <i>Units</i>.</li>
+    <li><b>Menus:</b> every command is in the menu bar (File, Edit, View, Plot, Model, Report, Tools, Window, Help). The toolbar shows the tools of the current tab; hover a button for its name.</li>
+    <li><b>Open:</b> <i>File → Open binout files…</i> for a run's binout or a d3plot family, <i>File → Open folder of runs…</i> for several runs (each sub-folder is a run), or drop files on the window. Set each run's model unit system under <i>Tools → Units</i>.</li>
     <li><b>Project Explorer:</b> run → database → variable. Pick entities in the <b>Entity Browser</b>, then <i>Add curve</i> (or double-click).</li>
     <li><b>Plot:</b> click a curve to pin a data tip · drag = zoom · <kbd>Shift</kbd>+drag = pan · wheel = zoom · double-click = fit · double-click an axis to set its range · drag the legend.</li>
     <li><b>Two y axes</b> happen automatically for different quantities; <b>L/R</b> switches. Cross-plot then Integrate gives energy vs displacement.</li>
-    <li><b>Filters</b> (CFC, Butterworth, moving average, time range) read time units from the curve; <i>Reset</i> undoes the last filter.</li>
-    <li><b>Model View:</b> nodout nodes in 3D, coloured by results, with time playback.</li>
-    <li><b>D3plot:</b> open d3plot, d3plot01 … for 3D fringe plots; open several runs to compare them side by side (linked camera, time and colour range). <i>Fringe…</i> or a click on the legend sets range and colours. Navigation like CAE tools (choose LS-PrePost, HyperView or ANSA bindings); middle-click sets the rotation centre. Click tools: probe, coordinates, distance, angle, note.</li><li><b>Report:</b> project, author, PowerPoint template, attachments → one HTML file and/or a PowerPoint (.pptx) built on your template.</li><li><b>Plot size:</b> <i>Size</i> picks Fill space, 16:9, 4:3 or Square, always fitted so the axes stay visible; the pane buttons (<kbd>[</kbd> <kbd>]</kbd>) hide the side panes; <kbd>\</kbd> folds the plot toolbar; <kbd>M</kbd> = focus mode (plot only).</li>
-    <li><b>Save</b> stores a session file (pages, curves, styles); <i>Open → Open session</i> restores it.</li>
+    <li><b>Tools:</b> filters (CFC, Butterworth, moving average, time range), curve math, statistics and crush metrics, units. Filters read time units from the curve; <i>Reset</i> undoes the last filter.</li>
+    <li><b>D3plot:</b> 3D fringe plots; open several runs to compare them side by side (linked camera, time and colour range). <i>Fringe…</i> or a click on the legend sets range and colours. CAE-style navigation (LS-PrePost, HyperView or ANSA bindings); middle-click sets the rotation centre. Click tools: probe, coordinates, distance, angle, note.</li>
+    <li><b>Report:</b> slide thumbnails (untick a page to leave it out), a live preview, then <i>Export PowerPoint</i> (built on your template) or <i>Export HTML</i> (one file).</li>
+    <li><b>View:</b> light or dark theme, explorer and tools panes (<kbd>[</kbd> <kbd>]</kbd>), focus mode (<kbd>M</kbd>, <kbd>Esc</kbd> to leave). Exports always use light colours.</li>
+    <li><b>Sessions:</b> <i>File → Save session</i> stores pages, curves and styles; <i>File → Open session…</i> restores them.</li>
     <li>Keys: <kbd>F</kbd> fit, <kbd>G</kbd> grid, <kbd>L</kbd> legend, <kbd>T</kbd> time colour, <kbd>Del</kbd> delete curves, <kbd>Ctrl+S</kbd> save, <kbd>Ctrl+O</kbd> open, <kbd>Ctrl+E</kbd> CSV.</li>
   </ul>
   <div class="row"><span class="grow"></span><button class="btn primary" id="ab-close">Close</button></div>

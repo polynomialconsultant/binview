@@ -47,7 +47,7 @@
   const S = {
     runs: new Map(), pages: [], cur: 0, view: "page", sel: [], comp: null, entSel: [], entAnchor: null,
     open: new Set(), lastFilter: null, project: {}, template: null, attachments: [],
-    settings: { sv: 4, theme: "light", accent: "blue", preset: "mm-ms-kN-MPa", defsys: "kg-mm-ms", aspect: "fill", hideLeft: false, hideRight: false, tbCollapsed: false },
+    settings: { sv: 4, theme: "light", accent: "blue", preset: "mm-ms-kN-MPa", defsys: "kg-mm-ms", aspect: "fill", hideLeft: false, hideRight: false },
     model: { run: null, field: "disp", data: null, playing: null },
   };
   window.BVApp = S;
@@ -168,7 +168,6 @@
     $("#tb-left").classList.toggle("on", !st.hideLeft); $("#tb-right").classList.toggle("on", !st.hideRight);
     $("#d3-pl").classList.toggle("on", !!D3S.showL); $("#d3-pr").classList.toggle("on", !!D3S.showR);
     $("#tb-focus").classList.toggle("on", b.contains("focus"));
-    $("#v-plot").classList.toggle("tbcollapsed", !!st.tbCollapsed);
     $("#tb-aspect").value = st.aspect || "fill";
     requestAnimationFrame(sizePlots);
   }
@@ -298,7 +297,7 @@
   // ------------------------------------------------- project explorer
   function renderTree() {
     const t = $("#tree"); t.innerHTML = "";
-    if (!S.runs.size && !S.d3.size) { t.innerHTML = `<div class="tree-empty">No runs yet.<br>Use <b>Open</b> or drop binout or d3plot files (or a folder of runs) onto the window.</div>`; return; }
+    if (!S.runs.size && !S.d3.size) { t.innerHTML = `<div class="tree-empty">No runs yet.<br>Use <b>File → Open binout files…</b>, or drop binout or d3plot files (or a folder of runs) onto the window.</div>`; return; }
     const node = (d, html, cls, key, onclick, ondbl) => {
       const el = document.createElement("div"); el.className = `tn ${cls || ""}`; el.style.setProperty("--d", d); el.innerHTML = html;
       if (key !== undefined) el.dataset.key = key;
@@ -1848,7 +1847,6 @@
     $("#tb-left").onclick = () => togglePane("hideLeft");
     $("#tb-right").onclick = () => togglePane("hideRight");
     $("#tb-focus").onclick = () => toggleFocus();
-    $("#tb-collapse").onclick = () => togglePane("tbCollapsed");
     new ResizeObserver(sizePlots).observe($("#plotarea"));
 
     // bottom panels
@@ -1937,7 +1935,6 @@
       if (e.key === "m" || e.key === "M") { toggleFocus(); return; }
       if (e.key === "[") { togglePane("hideLeft"); return; }
       if (e.key === "]") { togglePane("hideRight"); return; }
-      if (e.key === "\\") { togglePane("tbCollapsed"); return; }
       if (e.key === "Delete" || e.key === "Backspace") { if (S.sel.length) { deleteSelected(); e.preventDefault(); } }
       else if ((e.ctrlKey || e.metaKey) && e.key === "a") { selectAllCurves(); e.preventDefault(); }
       else if (e.key === "f") panel().plot.fit(); else if (e.key === "g") togglePlot("grid"); else if (e.key === "l") togglePlot("legend"); else if (e.key === "t") togglePlot("timeColor");

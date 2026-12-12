@@ -59,7 +59,7 @@ the one thing BinView can't detect.
 | `T` | colour cross-plots by time | `P` | model panel |
 | `Del` | delete selected curves | `M` | focus mode |
 | `[` `]` | left / right pane | `[` `]` | BinView panes |
-| `\` | plot toolbar | middle-click / `Alt`+click | rotation centre |
+| `Ctrl+S` | save session | middle-click / `Alt`+click | rotation centre |
 | `M` | focus mode | wheel | zoom at the cursor |
 
 ## Sessions

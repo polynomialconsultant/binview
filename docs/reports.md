@@ -22,7 +22,7 @@ The tab has three parts:
 | Project title, subtitle | e.g. "Front rail crush – design loop 3" |
 | Prepared by | your name |
 | Generated | stamped automatically with date, time and time zone |
-| Supplier logo, customer logo | optional; nothing is built in. Remembered on this computer; remove with **Remove** or **Settings → Remove saved logos** |
+| Supplier logo, customer logo | optional; nothing is built in. Remembered on this computer; remove with **Remove** or **Tools → Settings → Remove saved logos** |
 | Show logos on plots and 3D views | puts the uploaded logos on every 2D plot and 3D view, and in their PNG exports |
 
 ## What goes in
@@ -30,7 +30,7 @@ The tab has three parts:
 - **Plot pages:** every plot page unless you untick it in the slide list, each with a table of its curves (max, min, final value, unit, operations).
 - **Model checks:** the insight cards of each run.
 - **Measurements:** the text output of the Measure section (statistics, crush metrics).
-- **Attachments:** HTML animations, GIF, MP4/WebM and images. d3plot views added with **＋ Report** land here as images.
+- **Attachments:** HTML animations, GIF, MP4/WebM and images. d3plot views added with **Model → Add views to report** (or the report button in the D3plot toolbar) land here as images.
 
 ## HTML report
 

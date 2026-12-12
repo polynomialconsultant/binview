@@ -3,7 +3,7 @@
 ## Units
 
 LS-DYNA writes numbers without units, so BinView needs to know each model's **unit system**. Set it per run under
-**Units**; the default for new runs is in **Settings**.
+**Units**; the default for new runs is in **Tools → Settings**.
 
 | System | Length | Time | Mass | Force | Stress | Energy |
 |---|---|---|---|---|---|---|
