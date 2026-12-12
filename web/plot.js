@@ -66,10 +66,10 @@ const BVPlot = (() => {
       this._ro.observe(container);
     }
 
-    theme() {
-      const cs = getComputedStyle(this.el), v = (n, d) => cs.getPropertyValue(n).trim() || d;
-      return { bg: v("--plot-bg", "#fff"), fg: v("--plot-fg", "#1d1d1b"), mute: v("--plot-mute", "#6b7280"),
-        grid: v("--plot-grid", "rgba(0,0,0,.07)"), frame: v("--plot-frame", "#b7bcc4"), accent: v("--plot-accent", "#8cbd22"),
+    theme(print = false) {
+      const cs = getComputedStyle(this.el), v = (n, d) => (print ? "" : cs.getPropertyValue(n).trim()) || d;
+      return { bg: v("--plot-bg", "#fff"), fg: v("--plot-fg", "#111827"), mute: v("--plot-mute", "#6b7280"),
+        grid: v("--plot-grid", "rgba(17,24,39,.08)"), frame: v("--plot-frame", "#374151"), accent: v("--plot-accent", "#1a66c2"),
         font: v("--plot-font", "system-ui, sans-serif") };
     }
     setSeries(series) { this.series = series; this.draw(); }
@@ -119,7 +119,8 @@ const BVPlot = (() => {
       if (!target) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); cv.style.width = cw + "px"; cv.style.height = ch + "px"; }
       const g = cv.getContext("2d");
       g.setTransform(dpr, 0, 0, dpr, (target?.ox || 0) * dpr, (target?.oy || 0) * dpr);
-      const T = this.theme(), y2 = this.hasY2();
+      // exports (PNG, report, PowerPoint) always use the light print colours, whatever the screen theme
+      const T = target ? this.theme(true) : this.theme(), y2 = this.hasY2();
       const L = { l: 74, r: y2 ? 74 : 18, t: this.title ? 36 : 16, b: 48, w: cw, h: ch };
       const V = this.view ? { ...this.dataBounds(), ...this.view } : this.dataBounds();
       if (!target) { this._L = L; this._V = V; }

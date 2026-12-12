@@ -49,22 +49,18 @@ deletes the note. Notes stay in place when you zoom and are saved in sessions.
 - The layout buttons split a page into 1, 1×2, 2×1 or 2×2 panels. Click a panel to make it active.
 - **Copy to…** copies the selected curves to another page.
 
-## The value strip
-
-Above the plot, four cards show the max, min and average of the selected (or first) curve, with where
-they occur, and the x range.
-
 ## Statistics, insights and curve info
 
-The **Statistics & Insights** section of the right pane has three tabs:
-- **Statistics:** max, min, average, RMS and integral of each visible curve.
+The **Statistics** section of the right pane has three tabs:
+- **Statistics:** a table of max, min, mean and RMS of each visible curve; hover a row for its integral.
+  Click a row to select the curve.
 - **Insights:** automatic model checks; see [filters, math and crash metrics](filters-math-units.md#insights).
 - **Curve info:** source, operations applied, quantities and units.
 
 ## Table and export
 
 - The **Table** tab lists the curves of the current page side by side, in display units.
-- **Export ▾** writes CSV (display units in the header), the plot page as PNG, a session file, or the report. The camera button in
+- **File → Export…** (or the export button) writes CSV (display units in the header), the plot page as PNG, a session file, or the report. The camera button in
   the toolbar saves the current page as PNG.
 - Supplier and customer logos, if you uploaded them in the Report tab, appear at the top right of each plot and in its PNG.
   Untick *Show logos on plots and 3D views* to leave them out.

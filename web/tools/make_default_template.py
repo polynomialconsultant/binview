@@ -29,9 +29,9 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
             data = t.encode()
         elif n == "ppt/theme/theme1.xml":
             t = data.decode()
-            # green accent, dark navy text 2
-            t = re.sub(r'(<a:accent1>\s*<a:srgbClr val=")[0-9A-Fa-f]{6}', r'\g<1>5E8C10', t)
-            t = re.sub(r'(<a:dk2>\s*<a:srgbClr val=")[0-9A-Fa-f]{6}', r'\g<1>1F2A44', t)
+            # blue accent, navy text 2
+            t = re.sub(r'(<a:accent1>\s*<a:srgbClr val=")[0-9A-Fa-f]{6}', r'\g<1>2F6DB5', t)
+            t = re.sub(r'(<a:dk2>\s*<a:srgbClr val=")[0-9A-Fa-f]{6}', r'\g<1>1F3A5F', t)
             data = t.encode()
         z.writestr(info.filename, data)
 open(sys.argv[1], "wb").write(out.getvalue())

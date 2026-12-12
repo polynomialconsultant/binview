@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.2.0 – desktop look (Dec 2026)
+
+- New interface in the style of desktop CAE tools: a menu bar (File, Edit, View, Plot, Model, Report, Tools, Window, Help),
+  one toolbar that shows the tools of the current view, flat docked panels and a status bar.
+- Light theme by default; **View → Dark theme** switches. Exported plots, reports and PowerPoint always use light colours.
+- The statistics cards above the plot are gone; statistics are a compact table in the right pane.
+- D3plot views have a blue-grey gradient background (darker in the dark theme), legend labels stay readable over the
+  model, and Fit leaves room for the colour bar.
+- Report tab rebuilt: slide thumbnails on the left (untick a page to leave it out, click to jump to it), a live preview with
+  Export PowerPoint / Export HTML, and the report, template and contents settings on the right. Slides is the default layout.
+- The built-in report and PowerPoint template use navy and blue instead of green.
+- Saved settings from earlier versions switch to the light theme once.
+
 ## 2.1.1 – citation (Dec 2026)
 
 - CITATION.cff and a Citing section in the README; releases are archived on Zenodo with a DOI.

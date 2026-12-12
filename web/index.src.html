@@ -468,9 +468,225 @@ dialog ul { padding-left: 18px; margin: 6px 0; } dialog li { margin: 3px 0; }
 dialog kbd { font-family: ui-monospace, Consolas, monospace; background: var(--panel2); border: 1px solid var(--line2); border-radius: 4px; padding: 0 4px; }
 
 @media (max-width: 1250px) { main { grid-template-columns: 230px 1fr 270px; } body.hide-left main { grid-template-columns: 0 1fr 270px; } body.hide-right main { grid-template-columns: 230px 1fr 0; } .kpi .kv { font-size: 17px; } .brand { min-width: 0; } .brand small { display: none; } }
+
+/* ====================================================================== */
+/* Desktop look (v2.2): menu bar, one toolbar, flat docked panels.         */
+/* Light is the default theme; dark is under View → Dark theme.           */
+/* ====================================================================== */
+body.theme-light {
+  --bg: #e9eaec; --chrome: #f3f3f4; --panel: #f7f7f8; --panel2: #eceef0; --hover: #e2e7ee; --line: #d0d3d8; --line2: #b9bdc4;
+  --fg: #1d1f22; --fg2: #34383d; --mute: #5f646b; --input: #ffffff; --hdr: #e3e5e8; --tbg: linear-gradient(#fafafa, #eeeff1);
+  --ok: #2f9e44; --warn: #e8890c; --bad: #d9363e; --info: #1c7ed6; --shadow: 0 4px 14px rgba(0,0,0,.16);
+}
+body.theme-dark {
+  --bg: #1b1d21; --chrome: #202327; --panel: #24272c; --panel2: #2d3036; --hover: #33373e; --line: #3a3e45; --line2: #4c5159;
+  --fg: #dfe2e6; --fg2: #c3c8ce; --mute: #9aa1aa; --input: #1d2024; --hdr: #2d3036; --tbg: linear-gradient(#2a2d32, #24272b);
+  --shadow: 0 6px 20px rgba(0,0,0,.5);
+}
+body.theme-light.accent-blue { --acc: #1a66c2; --acc2: #2f7bd8; --acc-fg: #fff; --acc-soft: #cfe3f8; }
+body.theme-dark.accent-blue  { --acc: #4c9aff; --acc2: #6aaeff; --acc-fg: #fff; --acc-soft: #2f4a6b; }
+body { font: 12px/1.35 "Segoe UI", system-ui, -apple-system, "Liberation Sans", Arial, sans-serif; grid-template-rows: 24px 34px 1fr 22px; }
+body > nav.menubar { grid-row: 1; } body > header { grid-row: 2; } body > main { grid-row: 3; } body > footer { grid-row: 4; }
+body.focus { grid-template-rows: 0 0 1fr 22px; } body.focus > nav.menubar { display: none; }
+svg.i { width: 16px; height: 16px; stroke-width: 1.6; }
+input:not([type=checkbox]):not([type=color]):not([type=range]):not([type=radio]), select { border-radius: 2px; padding: 2px 6px; height: 22px; font-size: 12px; }
+input:focus, select:focus { outline: 1px solid var(--acc); outline-offset: -1px; }
+.btn { border-radius: 2px; padding: 3px 10px; font-weight: 400; background: linear-gradient(var(--input), var(--panel2)); border-color: var(--line2); height: 24px; }
+.btn.sm { padding: 1px 8px; height: 22px; font-size: 12px; }
+.btn.primary { background: var(--acc); border-color: var(--acc); color: var(--acc-fg); }
+.btn:active { transform: none; }
+::-webkit-scrollbar { width: 12px; height: 12px; } ::-webkit-scrollbar-thumb { border-radius: 0; background: var(--line2); border: 3px solid transparent; background-clip: padding-box; }
+
+/* menu bar */
+nav.menubar { display: flex; align-items: center; gap: 2px; padding: 0 6px; background: var(--chrome); border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; }
+.mbrand { display: flex; align-items: center; gap: 6px; font-weight: 600; padding: 0 10px 0 2px; }
+.mbrand svg { width: 15px; height: 15px; }
+#menus { display: flex; }
+.mb { border: 0; background: none; padding: 2px 8px; border-radius: 2px; cursor: default; color: var(--fg); }
+.mb:hover, .mb.on { background: var(--acc-soft); }
+nav.menubar .spacer { flex: 1; }
+.mdrop { position: fixed; z-index: 90; min-width: 240px; background: var(--panel); border: 1px solid var(--line2); box-shadow: var(--shadow); padding: 3px 0; }
+.mdrop button { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; width: 100%; border: 0; background: none; padding: 4px 14px 4px 4px; text-align: left; color: var(--fg); cursor: default; }
+.mdrop button:hover { background: var(--acc); color: var(--acc-fg); }
+.mdrop .mck { text-align: center; } .mdrop .mk { color: var(--mute); padding-left: 24px; font-size: 11.5px; }
+.mdrop button:hover .mk { color: inherit; }
+.msep { height: 1px; background: var(--line); margin: 3px 0; }
+#projchip { height: 20px; border: 0; border-radius: 2px; padding: 0 8px; font-weight: 400; color: var(--mute); max-width: 360px; }
+#projchip:hover { background: var(--acc-soft); color: var(--fg); }
+#projchip img { height: 16px; padding: 0 2px; border-radius: 2px; }
+
+/* the toolbar: global tools, then the active view's tools */
+header.ribbon { gap: 1px; padding: 0 6px; align-items: center; background: var(--tbg); border-bottom: 1px solid var(--line); min-width: 0; overflow: hidden; container-type: inline-size; }
+header.ribbon .rbgrp { gap: 1px; }
+.rb { min-width: 0; width: 28px; height: 26px; padding: 0; gap: 0; border-radius: 3px; font-size: 0; flex-direction: row; border: 1px solid transparent; color: var(--fg2); }
+.rb svg.i { width: 17px; height: 17px; }
+.rb:hover { background: var(--hover); border-color: var(--line); }
+.split .rb.main, .split .rb.caret { background: none; color: var(--fg2); border-radius: 3px; }
+.split .rb.main { min-width: 0; width: 28px; }
+.split .rb.caret { width: 12px; min-width: 0; border: 0; padding: 0; }
+.split .rb.caret svg.i { width: 10px; height: 10px; }
+.split .rb.main:hover, .split .rb.caret:hover { background: var(--hover); }
+#rb-export { width: 38px; } #rb-export::after { content: "▾"; font-size: 9px; color: var(--mute); margin-left: 1px; }
+#rb-settings, #rb-about { display: none; }
+.rbsep, .tsep { width: 1px; height: 20px; background: var(--line2); margin: 0 5px; align-self: center; }
+.menu { border-radius: 0; padding: 3px 0; top: 100%; }
+.menu button { border-radius: 0; padding: 4px 14px; }
+.menu button:hover { background: var(--acc); color: var(--acc-fg); } .menu button:hover small { color: inherit; }
+#viewtools { display: flex; align-items: center; min-width: 0; overflow: hidden; }
+#viewtools > [hidden] { display: none !important; }
+#viewtools .toolbar, #viewtools .d3top { display: flex; align-items: center; gap: 1px; flex-wrap: nowrap; padding: 0; border: 0; min-width: 0; }
+.tb { width: 28px; height: 26px; border-radius: 3px; color: var(--fg2); }
+.tb svg.i { width: 17px; height: 17px; }
+.tb:hover { background: var(--hover); border-color: var(--line); }
+.tb.on { background: var(--acc-soft); border-color: var(--acc); color: var(--fg); }
+#tb-collapse, .tbmini { display: none !important; }
+.seg { border-radius: 2px; margin-right: 4px; } .seg button { padding: 2px 8px; font-weight: 600; font-size: 11.5px; }
+.toolbar label.lay { gap: 4px; font-size: 12px; }
+.toolbar label.lay select#tb-aspect, .toolbar label.lay select#tb-layout { width: 96px; }
+.d3top select { height: 22px; max-width: 170px; font-size: 12px; }
+#d3-fringebtn { height: 22px; }
+.ready { width: auto; margin-left: 8px; display: flex; align-items: center; gap: 6px; }
+.ready .rl { margin: 0; font-weight: 400; font-size: 11.5px; color: var(--mute); gap: 4px; }
+.ready .rl svg.i { width: 13px; height: 13px; }
+.ready .pbar { width: 60px; height: 3px; }
+.ready:not(.busy) .pbar { display: none; }
+@container (max-width: 1250px) { #plotbar .tb[data-layout] { display: none; } #plotbar label.lay.laysel { display: flex; } #plotbar #tb-left, #plotbar #tb-right { display: none; } }
+@container (max-width: 1000px) { #plotbar .seg, #plotbar label.lay:not(.laysel) { display: none; } .ready .rl span { display: none; } }
+
+/* docked panels */
+main { gap: 3px; padding: 3px; grid-template-columns: 250px 1fr 290px; }
+body.hide-left main { grid-template-columns: 0 1fr 290px; } body.hide-right main { grid-template-columns: 250px 1fr 0; }
+#left, #right { gap: 3px; }
+.pane { border-radius: 0; border-color: var(--line); background: var(--panel); }
+.ph { padding: 0 6px; height: 22px; flex: none; background: var(--hdr); border-bottom: 1px solid var(--line); font-size: 11.5px; gap: 6px; }
+.ph b { font-weight: 600; }
+.ph svg.i { width: 13px; height: 13px; }
+.tn { padding: 1px 8px 1px calc(6px + var(--d, 0) * 14px); gap: 5px; color: var(--fg); min-height: 19px; }
+.tn:hover { background: var(--hover); }
+.tn.on { background: var(--acc-soft); box-shadow: none; }
+.tn svg.i { width: 14px; height: 14px; }
+.tn.grp > svg.i { color: #c9a13b; }
+.eb-comp { padding: 3px 8px; font-size: 11.5px; }
+.search { margin: 4px 6px; border-radius: 2px; }
+.search input { height: 20px !important; }
+.er { padding: 1px 8px; color: var(--fg); }
+.er.on { background: var(--acc-soft); }
+.eb-foot { padding: 4px 6px; }
+
+/* tabs and views */
+#tabs { height: 25px; align-items: stretch; gap: 0; padding: 0; background: var(--panel2); border: 1px solid var(--line); border-bottom: 0; }
+.tab { height: auto; border-radius: 0; padding: 0 10px; gap: 5px; border: 0; border-right: 1px solid var(--line); color: var(--mute); }
+.tab.on { background: var(--panel); color: var(--fg); box-shadow: inset 0 2px 0 var(--acc); }
+.tab svg.i { width: 13px; height: 13px; }
+.tab.add { font-size: 15px; }
+#views { border-radius: 0; }
+.view { padding: 4px; gap: 4px; }
+.kpis { display: none !important; }
+#plots { border-radius: 0; border-color: var(--line); }
+.panel { border-radius: 0; border-width: 1px; }
+body.theme-dark #plots { background: #1e2125; --plot-bg: #1e2125; --plot-fg: #d9dde2; --plot-mute: #9aa1aa; --plot-grid: rgba(255,255,255,.08); --plot-frame: #8a929c; }
+body.theme-dark #empty { background: #1e2125; color: var(--mute); } body.theme-dark #empty .big { color: var(--fg); }
+#empty .drop { border-radius: 2px; border-width: 1px; }
+
+/* right pane: flat sections */
+.acc { border-radius: 0; background: var(--panel); }
+.acc > .ah { padding: 0 6px; height: 22px; gap: 6px; border-radius: 0 !important; background: var(--hdr); font-size: 11.5px; font-weight: 600; }
+.acc > .ah > svg.i:first-child { display: none; }
+.acc > .ah .chv { order: -1; margin: 0; width: 11px; height: 11px; transform: rotate(-90deg); }
+.acc.open > .ah .chv { transform: rotate(0deg); }
+.acc > .ab { padding: 6px 8px; gap: 6px; }
+.crow { padding: 2px 6px; border-radius: 0; background: none; border: 0; border-bottom: 1px solid var(--line); }
+.crow.on { background: var(--acc-soft); }
+.crow .ord { border-radius: 2px; }
+.btabs button { padding: 3px 10px; }
+.btabs button.on { background: var(--panel); color: var(--fg); box-shadow: inset 0 -2px 0 var(--acc); font-weight: 600; }
+#acc-stats .btabs button { padding: 3px 6px; font-size: 11.5px; }
+table.grid th { padding: 3px 6px; font-weight: 600; font-size: 11.5px; background: var(--panel2); }
+table.grid td { padding: 2px 6px; }
+.card { border-radius: 0; }
+.fr { grid-template-columns: 1fr 140px; }
+#out { border-radius: 0; }
+.switch { width: 32px; height: 18px; } .switch i::before { width: 12px; height: 12px; } .switch input:checked + i::before { transform: translateX(14px); }
+
+/* status bar */
+footer.statusbar { gap: 0; padding: 0; background: var(--chrome); font-size: 11.5px; color: var(--fg2); }
+footer.statusbar > span { padding: 0 10px; }
+footer .sep { width: 1px; height: 100%; background: var(--line); padding: 0 !important; }
+#readout { font-family: inherit; }
+
+/* d3plot */
+#v-d3 { padding: 3px 4px; }
+.d3body { padding-top: 0; gap: 3px; }
+.d3strip .sgrp { border-radius: 0; padding: 2px; }
+.d3vp { border-radius: 0; border-color: #0d1014; }
+#d3-grid { gap: 2px; }
+.d3panel { border-radius: 0; background: var(--panel); }
+.d3ptabs { background: var(--hdr); }
+.d3ptabs button { padding: 3px 4px; font-size: 11.5px; }
+.d3p { border-radius: 0; padding: 1px 4px; }
+.d3p.sel { outline: 0; background: var(--acc-soft); }
+.d3time { padding: 3px 4px 0; border-top: 1px solid var(--line); }
+.d3time .tb.play { border-radius: 3px; }
+.d3more { border-radius: 0; }
+#d3-empty .big { font-size: 15px; }
+
+/* report editor */
+#v-report { flex-direction: row; gap: 3px; padding: 0; background: var(--bg); }
+.rp-slides { width: 200px; flex: none; }
+#rp-pages { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 8px 6px; max-height: none; border: 0; border-radius: 0; }
+.rth { display: grid; grid-template-columns: 16px 1fr; gap: 2px 6px; cursor: pointer; }
+.rth .rn { color: var(--mute); font-size: 11px; text-align: right; padding-top: 2px; }
+.rth .rbox { aspect-ratio: 16 / 9; background: #fff; border: 1px solid var(--line2); overflow: hidden; position: relative; display: flex; flex-direction: column; }
+.rth.on .rbox { outline: 2px solid var(--acc); outline-offset: 1px; }
+.rth.off .rbox { opacity: .35; }
+.rth .rbox img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+.rth .rlab { grid-column: 2; display: flex; gap: 4px; align-items: center; font-size: 11px; color: var(--fg2); overflow: hidden; white-space: nowrap; }
+.rth .rlab span { overflow: hidden; text-overflow: ellipsis; }
+.rth-head { font: 600 7px/1.2 Arial, sans-serif; color: #1f3a5f; padding: 3px 4px 1px; border-bottom: 1px solid #2f7bbf; margin: 0 3px; }
+.rth-title { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 10px; color: #fff; font-family: Arial, sans-serif; }
+.rth-title b { font-size: 9.5px; } .rth-title small { font-size: 6.5px; opacity: .8; }
+.rth-text { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; color: #5b6573; font: 8px Arial, sans-serif; gap: 2px; }
+.rth-text i { font-style: normal; font-weight: 700; color: #1f3a5f; }
+.rp-tip { padding: 4px 8px; font-size: 11px; border-top: 1px solid var(--line); }
+.rprev { gap: 0; background: var(--panel); border: 1px solid var(--line); }
+.rpbar { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 6px; background: var(--hdr); border-bottom: 1px solid var(--line); }
+.rpbar .grow { flex: 1; }
+.rpaste { flex: 1; min-height: 0; background: #c9ccd1; display: flex; }
+body.theme-dark .rpaste { background: #15171a; }
+.rpaste iframe { flex: 1; border: 0; border-radius: 0; background: transparent; }
+.rform { width: 300px; padding: 0; gap: 3px; }
+.rform .pane { flex: none; }
+.rform .pbody { padding: 6px 8px; display: flex; flex-direction: column; gap: 6px; }
+.rform .fld > span { font-size: 11px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--mute); }
+.logo-box { border-radius: 0; min-height: 30px; padding: 2px 6px; }
+.logo-box img { height: 22px; }
+.lay2 label { border-radius: 0; padding: 4px 6px; }
+.att-row .kind { border-radius: 0; }
+
+/* dialogs and popovers */
+dialog { border-radius: 0; padding: 14px 18px; box-shadow: var(--shadow); }
+dialog h2, dialog h3 { font-size: 15px; font-weight: 600; }
+dialog::backdrop { background: rgba(0,0,0,.35); }
+#stylepop, .d3more { border-radius: 0; }
+
+.d3vp .vpsel { top: 6px; bottom: auto; right: 6px; max-width: 220px; width: auto; height: 22px; opacity: .92; }
+footer .memdot { width: 8px; height: 8px; padding: 0 !important; margin-left: 10px; flex: none; }
+footer .statusbar svg.i, footer.statusbar > svg.i { display: none; }
+.rpbar .btn { height: 20px; }
+
+table.stab { font-size: 11.5px; table-layout: fixed; }
+table.stab td { text-align: right; padding: 2px 4px; overflow: hidden; text-overflow: ellipsis; }
+table.stab td:first-child, table.stab th:first-child { text-align: left; width: 33%; }
+table.stab td + td, table.stab th + th { width: 16.75%; padding: 2px 3px; }
+table.stab th { text-align: right; } table.stab th:first-child { text-align: left; }
+table.stab tr.scard { border: 0; padding: 0; } table.stab tr.on td { background: var(--acc-soft); }
+table.stab .cdot { width: 8px; height: 8px; margin-right: 5px; }
+.snote { font-size: 11px; padding: 4px 6px; }
+#acc-stats .bbody { min-height: 0; }
+.ribbon > .rbsep[hidden] { display: none; }
 </style>
 </head>
-<body class="theme-dark accent-blue">
+<body class="theme-light accent-blue">
 <svg width="0" height="0" style="position:absolute">
   <defs>
     <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h13.3a1.5 1.5 0 0 0 1.45-1.1L21.5 11H7.2a1.5 1.5 0 0 0-1.42 1.02L3 19.5"/><path d="M3 7.5V6A1.5 1.5 0 0 1 4.5 4.5h4l2 2h6A1.5 1.5 0 0 1 18 8v3"/></symbol>
@@ -543,11 +759,14 @@ dialog kbd { font-family: ui-monospace, Consolas, monospace; background: var(--p
   </defs>
 </svg>
 
+<nav class="menubar" id="menubar">
+  <div class="mbrand"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="3" fill="var(--acc)"/><path d="M5.5 16.5 9.5 11l3 3 3-6.5 3.5 5" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>BinView</div>
+  <div id="menus"></div>
+  <span class="spacer"></span>
+  <button id="projchip" title="Project title and author for reports"></button>
+</nav>
+
 <header class="ribbon">
-  <div class="brand">
-    <svg viewBox="0 0 48 48"><path d="M24 3 42 13.5v21L24 45 6 34.5v-21z" fill="var(--acc)" opacity=".95"/><path d="M24 3 42 13.5 24 24 6 13.5z" fill="#fff" opacity=".28"/><path d="M24 24v21L6 34.5v-21z" fill="#000" opacity=".18"/><path d="M15 31l5-7 4 3.5 8-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <div><b>BinView</b><small>LS-DYNA Result Viewer</small></div>
-  </div>
   <div class="rbgrp">
     <div class="split">
       <button class="rb main" id="rb-open" title="Open binout files of one run"><svg class="i"><use href="#i-open"/></svg>Open</button>
@@ -577,36 +796,9 @@ dialog kbd { font-family: ui-monospace, Consolas, monospace; background: var(--p
     <button class="rb" id="rb-settings"><svg class="i"><use href="#i-gear"/></svg>Settings</button>
     <button class="rb" id="rb-about"><svg class="i"><use href="#i-info"/></svg>About</button>
   </div>
-  <span class="spacer"></span>
-  <button id="projchip" title="Project title and author for reports"></button>
-  <div class="ready" id="ready"><div class="rl"><svg class="i"><use href="#i-check"/></svg><span id="readytext">Ready</span></div><div class="pbar"><i id="pbar"></i></div></div>
-  <input id="fileinput" type="file" multiple hidden>
-  <input id="dirinput" type="file" webkitdirectory multiple hidden>
-  <input id="csvinput" type="file" accept=".csv,text/csv" multiple hidden>
-  <input id="sessinput" type="file" accept=".json,.bvsession" hidden>
-</header>
-
-<main>
-  <aside id="left">
-    <section class="pane" id="explorer">
-      <div class="ph"><b>Project Explorer</b><svg class="i muted"><use href="#i-pin"/></svg></div>
-      <div id="tree"></div>
-    </section>
-    <section class="pane" id="entities">
-      <div class="ph"><b>Entity Browser</b><span class="cnt" id="entcount"></span></div>
-      <div class="eb-comp" id="ebcomp">Select a variable in the explorer</div>
-      <div class="search"><svg class="i"><use href="#i-search"/></svg><input id="entfilter" placeholder="Search… (e.g. 1787, 10-20, name)"></div>
-      <div id="ents"></div>
-      <div class="eb-foot"><label title="Plot the same item from every open run"><input type="checkbox" id="allruns"> all runs</label><button class="btn primary sm" id="addcurve">＋ Add curve</button></div>
-    </section>
-  </aside>
-
-  <section id="center">
-    <nav id="tabs"></nav>
-    <div id="views">
-      <!-- ============== PLOT VIEW ============== -->
-      <div class="view" id="v-plot">
-        <div class="toolbar">
+  <span class="rbsep"></span>
+  <div id="viewtools">
+        <div class="toolbar vt" id="plotbar">
           <button class="tb" id="tb-collapse" title="Collapse / expand the plot toolbar and value strip ( \\ )"><svg class="i chv"><use href="#i-chev"/></svg></button>
           <span class="tbmini">Plot tools</span>
           <div class="tbbody">
@@ -643,6 +835,56 @@ dialog kbd { font-family: ui-monospace, Consolas, monospace; background: var(--p
           <button class="tb" id="tb-focus" title="Focus: plot only, as big as the window (M; Esc to leave)"><svg class="i"><use href="#i-max"/></svg></button>
           </div>
         </div>
+        <div class="d3top vt" id="d3bar" hidden>
+          <div class="tgrp" title="View layout – open several runs to compare">
+            <button class="tb on" data-d3lay="1" title="One view"><svg class="i"><use href="#i-l1"/></svg></button>
+            <button class="tb" data-d3lay="1x2" title="Two views side by side"><svg class="i"><use href="#i-l12"/></svg></button>
+            <button class="tb" data-d3lay="2x1" title="Two views stacked"><svg class="i"><use href="#i-l21"/></svg></button>
+            <button class="tb" data-d3lay="2x2" title="Four views"><svg class="i"><use href="#i-l22"/></svg></button>
+          </div>
+          <select id="d3-model" title="Run in the active view (click a view to make it active)"></select>
+          <select id="d3-result" title="Result"></select>
+          <select id="d3-layer" title="Shell / thick-shell integration points"><option value="max">Max of layers</option><option value="top">Top</option><option value="mid">Middle</option><option value="bot">Bottom</option></select>
+          <button class="btn sm" id="d3-fringebtn" title="Fringe range, colours, bands, number format (or click the legend)"><span id="d3-cmapprev" class="cmapprev"></span>Fringe</button>
+          <span class="sp"></span>
+          <select id="d3-view" title="View direction"><option value="iso">Iso</option><option value="isoz">Iso Z-up</option><option value="+x">+X</option><option value="-x">−X</option><option value="+y">+Y</option><option value="-y">−Y</option><option value="+z">+Z</option><option value="-z">−Z</option></select>
+          <button class="tb" id="d3-shot" title="Save the views as PNG"><svg class="i"><use href="#i-camera"/></svg></button>
+          <button class="tb" id="d3-toreport" title="Add the current views to the report"><svg class="i"><use href="#i-report"/></svg></button>
+          <span class="tsep"></span>
+          <button class="tb" id="d3-pl" title="BinView explorer pane ( [ )"><svg class="i"><use href="#i-sidel"/></svg></button>
+          <button class="tb" id="d3-pr" title="BinView curves &amp; tools pane ( ] )"><svg class="i"><use href="#i-sider"/></svg></button>
+          <button class="tb on" id="d3-side" title="Model panel: parts, measurements, probe ( P )"><svg class="i"><use href="#i-panel"/></svg></button>
+          <button class="tb" id="d3-focus" title="Focus: views only (M; Esc to leave)"><svg class="i"><use href="#i-max"/></svg></button>
+        </div>
+  </div>
+  <span class="spacer"></span>
+  <div class="ready" id="ready"><div class="rl"><svg class="i"><use href="#i-check"/></svg><span id="readytext">Ready</span></div><div class="pbar"><i id="pbar"></i></div></div>
+  <input id="fileinput" type="file" multiple hidden>
+  <input id="dirinput" type="file" webkitdirectory multiple hidden>
+  <input id="csvinput" type="file" accept=".csv,text/csv" multiple hidden>
+  <input id="sessinput" type="file" accept=".json,.bvsession" hidden>
+</header>
+
+<main>
+  <aside id="left">
+    <section class="pane" id="explorer">
+      <div class="ph"><b>Project Explorer</b><svg class="i muted"><use href="#i-pin"/></svg></div>
+      <div id="tree"></div>
+    </section>
+    <section class="pane" id="entities">
+      <div class="ph"><b>Entity Browser</b><span class="cnt" id="entcount"></span></div>
+      <div class="eb-comp" id="ebcomp">Select a variable in the explorer</div>
+      <div class="search"><svg class="i"><use href="#i-search"/></svg><input id="entfilter" placeholder="Search… (e.g. 1787, 10-20, name)"></div>
+      <div id="ents"></div>
+      <div class="eb-foot"><label title="Plot the same item from every open run"><input type="checkbox" id="allruns"> all runs</label><button class="btn primary sm" id="addcurve">＋ Add curve</button></div>
+    </section>
+  </aside>
+
+  <section id="center">
+    <nav id="tabs"></nav>
+    <div id="views">
+      <!-- ============== PLOT VIEW ============== -->
+      <div class="view" id="v-plot">
         <div class="kpis">
           <div class="kpi k1"><div class="ki"><svg class="i"><use href="#i-trend-up"/></svg></div><div><div class="kl"><span class="kt">Max Value</span><span class="kv" id="k-max">—</span></div><div class="ks" id="k-maxs">&nbsp;</div></div></div>
           <div class="kpi k2"><div class="ki"><svg class="i"><use href="#i-trend-dn"/></svg></div><div><div class="kl"><span class="kt">Min Value</span><span class="kv" id="k-min">—</span></div><div class="ks" id="k-mins">&nbsp;</div></div></div>
@@ -676,28 +918,8 @@ dialog kbd { font-family: ui-monospace, Consolas, monospace; background: var(--p
 
       <!-- ============== D3PLOT VIEW ============== -->
       <div class="view" id="v-d3" hidden>
-        <div class="d3top">
-          <div class="tgrp" title="View layout – open several runs to compare">
-            <button class="tb on" data-d3lay="1" title="One view"><svg class="i"><use href="#i-l1"/></svg></button>
-            <button class="tb" data-d3lay="1x2" title="Two views side by side"><svg class="i"><use href="#i-l12"/></svg></button>
-            <button class="tb" data-d3lay="2x1" title="Two views stacked"><svg class="i"><use href="#i-l21"/></svg></button>
-            <button class="tb" data-d3lay="2x2" title="Four views"><svg class="i"><use href="#i-l22"/></svg></button>
-          </div>
-          <select id="d3-model" title="Run in the active view (click a view to make it active)"></select>
-          <select id="d3-result" title="Result"></select>
-          <select id="d3-layer" title="Shell / thick-shell integration points"><option value="max">Max of layers</option><option value="top">Top</option><option value="mid">Middle</option><option value="bot">Bottom</option></select>
-          <button class="btn sm" id="d3-fringebtn" title="Fringe range, colours, bands, number format (or click the legend)"><span id="d3-cmapprev" class="cmapprev"></span>Fringe</button>
-          <span class="sp"></span>
-          <select id="d3-view" title="View direction"><option value="iso">Iso</option><option value="isoz">Iso Z-up</option><option value="+x">+X</option><option value="-x">−X</option><option value="+y">+Y</option><option value="-y">−Y</option><option value="+z">+Z</option><option value="-z">−Z</option></select>
-          <button class="tb" id="d3-shot" title="Save the views as PNG"><svg class="i"><use href="#i-camera"/></svg></button>
-          <button class="tb" id="d3-toreport" title="Add the current views to the report"><svg class="i"><use href="#i-report"/></svg></button>
-          <span class="tsep"></span>
-          <button class="tb" id="d3-pl" title="BinView explorer pane ( [ )"><svg class="i"><use href="#i-sidel"/></svg></button>
-          <button class="tb" id="d3-pr" title="BinView curves &amp; tools pane ( ] )"><svg class="i"><use href="#i-sider"/></svg></button>
-          <button class="tb on" id="d3-side" title="Model panel: parts, measurements, probe ( P )"><svg class="i"><use href="#i-panel"/></svg></button>
-          <button class="tb" id="d3-focus" title="Focus: views only (M; Esc to leave)"><svg class="i"><use href="#i-max"/></svg></button>
-        </div>
         <div class="d3body">
+
           <div class="d3strip" id="d3-strip">
             <div class="sgrp" id="d3-tool" title="Click tools">
               <button class="tb on" data-tool="probe" title="Probe – read element and node values"><svg class="i"><use href="#i-pointer"/></svg></button>
@@ -778,34 +1000,41 @@ dialog kbd { font-family: ui-monospace, Consolas, monospace; background: var(--p
 
       <!-- ============== REPORT VIEW ============== -->
       <div class="view" id="v-report" hidden>
-        <div class="rform">
-          <div class="two">
-            <label class="fld"><span>Project title</span><input id="rp-title" placeholder="e.g. Front rail crush – loop 3"></label>
-            <label class="fld"><span>Subtitle</span><input id="rp-sub" placeholder="e.g. Front crash – rail crush"></label>
-          </div>
-          <div class="two">
-            <label class="fld"><span>Prepared by</span><input id="rp-author" placeholder="Your name"></label>
-            <div class="fld"><span>Generated</span><div class="muted" style="padding:6px 0">date &amp; time stamped automatically</div></div>
-          </div>
-          <div class="fld"><span>Supplier logo</span><div class="logo-box"><div id="rp-supplier-prev" class="row"></div><span class="grow"></span><span class="btn sm filebtn">Upload…<input type="file" id="rp-supplier" accept="image/*"></span></div></div>
-          <div class="fld"><span>Customer logo</span><div class="logo-box"><div id="rp-customer-prev" class="row"></div><span class="grow"></span><span class="btn sm filebtn">Upload…<input type="file" id="rp-customer" accept="image/*"></span></div></div>
-          <label class="chk" title="Logos in the top-right corner of every 2D plot and 3D view (also in PNG exports and report images)"><input type="checkbox" id="rp-logoson" checked> Show logos on plots and 3D views</label>
-          <div class="fld"><span>PowerPoint template</span><div class="logo-box" style="flex-wrap:wrap"><div id="rp-tpl" style="flex:1;min-width:0"></div><span class="btn sm primary filebtn">Load .pptx…<input type="file" id="rp-tplfile" accept=".pptx,.potx"></span></div></div>
-          <div class="fld"><span>Layout</span><div class="lay2">
-            <label><input type="radio" name="rp-layout" value="doc" checked><div><b>Document</b><small>page with header and tables</small></div></label>
-            <label><input type="radio" name="rp-layout" value="slides" id="rp-slides"><div><b>Slides</b><small>template style, Present mode</small></div></label>
-          </div></div>
-          <div class="fld"><span>Pages to include</span><div id="rp-pages"></div></div>
-          <div class="fld"><span>Also include</span>
-            <label class="chk"><input type="checkbox" id="rp-checks" checked> Model checks (insights)</label>
-            <label class="chk"><input type="checkbox" id="rp-notes" checked> Measurements text</label>
-            <label class="chk" title="Use when your company logo is already part of the template"><input type="checkbox" id="rp-hidesup"> Hide supplier logo on slides (template has it)</label></div>
-          <div class="fld"><span>Attachments – animations &amp; media</span><div id="rp-att"></div>
-            <div><span class="btn sm filebtn">＋ Add HTML / GIF / MP4 / image…<input type="file" id="rp-attfile" multiple accept=".html,.htm,.gif,.mp4,.webm,.png,.jpg,.jpeg,.svg,.webp"></span></div></div>
-        </div>
+        <section class="pane rp-slides">
+          <div class="ph"><b>Slides</b><span class="cnt" id="rp-count"></span></div>
+          <div id="rp-pages"></div>
+          <div class="rp-tip muted">Untick a page to leave it out · click to show it in the preview</div>
+        </section>
         <div class="rprev">
-          <div class="row"><b>Preview</b><span class="muted" id="rp-info"></span><span class="grow"></span><button class="btn sm" id="rp-preview"><svg class="i"><use href="#i-refresh"/></svg>Refresh preview</button><button class="btn primary" id="rp-gen" title="One self-contained HTML file"><svg class="i"><use href="#i-report"/></svg>Generate HTML</button><button class="btn primary" id="rp-pptx" title="PowerPoint built on your template (same slide size, masters, layouts, theme and graphics)"><svg class="i"><use href="#i-report"/></svg>Generate PowerPoint</button></div>
-          <iframe id="rp-frame" title="Report preview" sandbox="allow-scripts"></iframe>
+          <div class="rpbar"><b>Preview</b><span class="muted" id="rp-info"></span><span class="grow"></span><button class="btn sm" id="rp-preview" title="Rebuild the preview"><svg class="i"><use href="#i-refresh"/></svg>Refresh</button>
+            <span class="tsep"></span><button class="btn sm primary" id="rp-pptx" title="PowerPoint built on your template: same slide size, masters, layouts, theme and fonts"><svg class="i"><use href="#i-report"/></svg>Export PowerPoint</button>
+            <button class="btn sm" id="rp-gen" title="One self-contained HTML file"><svg class="i"><use href="#i-report"/></svg>Export HTML</button></div>
+          <div class="rpaste"><iframe id="rp-frame" title="Report preview" sandbox="allow-scripts"></iframe></div>
+        </div>
+        <div class="rform">
+          <section class="pane"><div class="ph"><b>Report</b></div><div class="pbody">
+            <label class="fld"><span>Title</span><input id="rp-title" placeholder="e.g. Front rail crush – loop 3"></label>
+            <label class="fld"><span>Subtitle</span><input id="rp-sub" placeholder="e.g. Front crash – rail crush"></label>
+            <label class="fld"><span>Prepared by</span><input id="rp-author" placeholder="Your name"></label>
+            <div class="fld"><span>Supplier logo</span><div class="logo-box"><div id="rp-supplier-prev" class="row"></div><span class="grow"></span><span class="btn sm filebtn">Choose…<input type="file" id="rp-supplier" accept="image/*"></span></div></div>
+            <div class="fld"><span>Customer logo</span><div class="logo-box"><div id="rp-customer-prev" class="row"></div><span class="grow"></span><span class="btn sm filebtn">Choose…<input type="file" id="rp-customer" accept="image/*"></span></div></div>
+            <label class="chk" title="Logos in a corner of every 2D plot and 3D view (also in PNG exports and report images)"><input type="checkbox" id="rp-logoson" checked> Show logos on plots and 3D views</label>
+            <label class="chk" title="Use when your company logo is already part of the template"><input type="checkbox" id="rp-hidesup"> Hide supplier logo on slides (template has it)</label>
+          </div></section>
+          <section class="pane"><div class="ph"><b>Template</b></div><div class="pbody">
+            <div id="rp-tpl"></div>
+            <div><span class="btn sm filebtn">Load .pptx / .potx…<input type="file" id="rp-tplfile" accept=".pptx,.potx"></span></div>
+          </div></section>
+          <section class="pane"><div class="ph"><b>Contents</b></div><div class="pbody">
+            <div class="fld"><span>Layout</span><div class="lay2">
+              <label><input type="radio" name="rp-layout" value="slides" id="rp-slides" checked><div><b>Slides</b><small>template look, Present mode</small></div></label>
+              <label><input type="radio" name="rp-layout" value="doc"><div><b>Document</b><small>page with header and tables</small></div></label>
+            </div></div>
+            <label class="chk"><input type="checkbox" id="rp-checks" checked> Model checks</label>
+            <label class="chk"><input type="checkbox" id="rp-notes" checked> Measurements text</label>
+            <div class="fld"><span>Animations and media</span><div id="rp-att"></div>
+              <div><span class="btn sm filebtn">Add HTML / GIF / MP4 / image…<input type="file" id="rp-attfile" multiple accept=".html,.htm,.gif,.mp4,.webm,.png,.jpg,.jpeg,.svg,.webp"></span></div></div>
+          </div></section>
         </div>
       </div>
     </div>
@@ -822,7 +1051,7 @@ dialog kbd { font-family: ui-monospace, Consolas, monospace; background: var(--p
       </div>
     </div>
     <div class="acc open" id="acc-stats">
-      <button class="ah"><svg class="i"><use href="#i-sigma"/></svg>Statistics &amp; Insights<span class="badge" id="insbadge" hidden></span><svg class="i chv"><use href="#i-chev"/></svg></button>
+      <button class="ah"><svg class="i"><use href="#i-sigma"/></svg>Statistics<span class="badge" id="insbadge" hidden></span><svg class="i chv"><use href="#i-chev"/></svg></button>
       <div class="ab flush">
         <div class="btabs"><button class="on" data-bt="stats">Statistics</button><button data-bt="ins">Insights</button><button data-bt="info">Curve Info</button></div>
         <div class="bbody" id="bp-stats"></div>
@@ -891,7 +1120,7 @@ dialog kbd { font-family: ui-monospace, Consolas, monospace; background: var(--p
 </main>
 
 <footer class="statusbar">
-  <span>BinView v2.0</span><span class="sep"></span><span id="status">LS-DYNA Results Ready</span><span class="sep"></span>
+  <span>BinView v2.2</span><span class="sep"></span><span id="status">Ready</span><span class="sep"></span>
   <span id="readout"></span>
   <span>Units: <b id="unitsum"></b></span><svg class="i" style="width:14px;height:14px" title="Display unit preset"><use href="#i-info"/></svg>
   <span class="sep"></span><span class="memdot"></span><span id="mem">Memory: –</span>
@@ -934,7 +1163,7 @@ dialog kbd { font-family: ui-monospace, Consolas, monospace; background: var(--p
     <span>Numbers</span>
     <div class="row"><select id="fr-fmt"><option value="auto">Automatic</option><option value="fixed">Fixed decimals</option><option value="sci">Scientific</option></select><select id="fr-dec"><option>0</option><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div>
     <span>Background</span>
-    <div class="row"><select id="fr-bg"><option value="theme">Theme</option><option value="white">White</option><option value="black">Black</option><option value="custom">Custom</option></select><input type="color" id="fr-bgc" value="#e8eef5"></div>
+    <div class="row"><select id="fr-bg"><option value="theme">Gradient</option><option value="white">White</option><option value="black">Black</option><option value="custom">Custom</option></select><input type="color" id="fr-bgc" value="#e8eef5"></div>
   </div>
   <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn primary" id="fr-apply">Apply</button><button class="btn" id="fr-close">Close</button></div>
 </dialog>
@@ -966,7 +1195,7 @@ dialog kbd { font-family: ui-monospace, Consolas, monospace; background: var(--p
 </dialog>
 
 <dialog id="aboutdlg">
-  <h2>BinView v2.0</h2>
+  <h2>BinView v2.2</h2>
   <p class="muted" style="margin-top:0">LS-DYNA binout result viewer · one HTML file, works offline, files never leave this computer.</p>
   <ul>
     <li><b>Open</b> binout files of a run, or a folder (each sub-folder becomes a run). Set the model unit system in <i>Units</i>.</li>

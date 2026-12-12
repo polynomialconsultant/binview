@@ -3,6 +3,16 @@
 The **Report** tab collects your plot pages, model checks, measurements and attachments into a report. It can produce
 **HTML**, a single self-contained file, or **PowerPoint**, built on your own template.
 
+The tab has three parts:
+- **Slides** (left): a thumbnail of each slide in order. Untick a plot page to leave it out; click a thumbnail to jump to
+  it in the preview.
+- **Preview** (centre): the report as it will look, refreshed as you change things, with **Export PowerPoint** and
+  **Export HTML** above it.
+- **Report, Template and Contents** (right): title, author, logos, the PowerPoint template, slides or document layout,
+  and what else to include.
+
+![The report tab](images/report-editor.png)
+
 ![PowerPoint built on a template](images/pptx-corporate-template.png)
 
 ## Report details
@@ -17,14 +27,14 @@ The **Report** tab collects your plot pages, model checks, measurements and atta
 
 ## What goes in
 
-- **Pages to include:** any plot pages, each with a table of its curves (max, min, final value, unit, operations).
+- **Plot pages:** every plot page unless you untick it in the slide list, each with a table of its curves (max, min, final value, unit, operations).
 - **Model checks:** the insight cards of each run.
 - **Measurements:** the text output of the Measure section (statistics, crush metrics).
 - **Attachments:** HTML animations, GIF, MP4/WebM and images. d3plot views added with **＋ Report** land here as images.
 
 ## HTML report
 
-**Generate HTML** writes one file with everything embedded: plot images, tables, logos and attachments. You can email it,
+**Export HTML** writes one file with everything embedded: plot images, tables, logos and attachments. You can email it,
 archive it, or open it offline.
 
 - **Document** layout: a scrolling page with a header.
@@ -34,7 +44,7 @@ archive it, or open it offline.
 
 ## PowerPoint report
 
-**Generate PowerPoint** (or **Export → Report (PowerPoint)**) writes a `.pptx` file.
+**Export PowerPoint** (or **Report → Export PowerPoint…**) writes a `.pptx` file.
 
 **The template is kept unchanged.** The output is a copy of your `.pptx` or `.potx` file. Slide size, slide masters,
 layouts, theme, fonts and media are copied byte for byte. Only the template's example slides, and media used only by them, are removed. A `.potx` becomes a `.pptx`.

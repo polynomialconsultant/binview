@@ -62,7 +62,7 @@ Open with **Fringe** or by clicking the legend.
 - **Colours:** LS-PrePost rainbow, Jet, Turbo, Viridis, cool–warm, hot, grayscale, pass/fail, or your own five colours, with an option to reverse.
 - **Outside range:** a colour for values above the maximum (for example above yield) and one for values below the minimum.
 - **Numbers:** automatic, fixed decimals or scientific.
-- **Background:** theme, white, black or a custom colour.
+- **Background:** a blue-grey gradient (the default, darker in the dark theme), white, black or a custom colour.
 
 ## Comparing runs
 

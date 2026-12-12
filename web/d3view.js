@@ -108,6 +108,15 @@ void main() {
       if (!gl) throw new Error("WebGL2 is not available in this browser – the d3plot view needs it");
       this.gl = gl;
       this.prog = this._program(VS, FS);
+      // full-window vertical gradient for the background (top colour → bottom colour)
+      this.bgProg = this._program(`#version 300 es
+        out float vY;
+        void main() { vec2 p = vec2(float((gl_VertexID & 1) << 2) - 1.0, float((gl_VertexID & 2) << 1) - 1.0); vY = p.y * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`,
+        `#version 300 es
+        precision mediump float; in float vY; uniform vec3 uTop, uBot; out vec4 o;
+        void main() { o = vec4(mix(uBot, uTop, clamp(vY, 0.0, 1.0)), 1.0); }`);
+      this.bgU = { top: gl.getUniformLocation(this.bgProg, "uTop"), bot: gl.getUniformLocation(this.bgProg, "uBot") };
+      this.bgVao = gl.createVertexArray();
       this.u = {}; for (const n of ["uX0", "uX", "uE", "uPC", "uCM", "uMV", "uP", "uScale", "uMode", "uPass", "uLevels", "uLit", "uHi", "uMin", "uMax", "uEdge", "uNoVal", "uBelow", "uAbove", "uTr"]) this.u[n] = gl.getUniformLocation(this.prog, n);
       this.R = VIEWS.iso(); this.zoom = 1; this.pan = [0, 0]; this.center = [0, 0, 0];
       this.scale = 1; this.mode = 0; this.levels = 10; this.edges = true; this.range = [0, 1]; this.hi = 0;
@@ -243,7 +252,7 @@ void main() {
         }
         if (Number.isFinite(x0)) {
           const W = this.host.clientWidth || 1, H = this.host.clientHeight || 1, asp = W / H;
-          const hw = ((x1 - x0) / 2) * 1.1 + 1e-12, hh = ((y1 - y0) / 2) * 1.1 + 1e-12, leg = this.mode ? 0.14 : 0;
+          const hw = ((x1 - x0) / 2) * 1.1 + 1e-12, hh = ((y1 - y0) / 2) * 1.1 + 1e-12, leg = 0.16;   // keep the colour bar clear, also when a result is picked after Fit
           this.hh0 = Math.max(hh * 1.1, hw / asp / (1 - leg));
           this.pan = [-(x0 + x1) / 2 + this.hh0 * asp * leg, -(y0 + y1) / 2 - this.hh0 * 0.05];
         }
@@ -304,6 +313,10 @@ void main() {
       else { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(bg[0], bg[1], bg[2], 1); }
       gl.viewport(0, 0, cv.width, cv.height);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      if (!pick && st.bg2) {
+        gl.disable(gl.DEPTH_TEST); gl.useProgram(this.bgProg); gl.uniform3fv(this.bgU.top, bg); gl.uniform3fv(this.bgU.bot, st.bg2);
+        gl.bindVertexArray(this.bgVao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
+      }
       if (!this.model) { if (!pick) this._overlay(); return null; }
       gl.enable(gl.DEPTH_TEST); gl.useProgram(this.prog);
       const { MV, P } = this._mats(), u = this.u;
@@ -385,11 +398,13 @@ void main() {
           g.strokeStyle = mute; g.lineWidth = 1; g.strokeRect(bx + 0.5, by + 0.5, bw, bh);
           if (this.above) { g.fillStyle = `rgb(${this.above.join(",")})`; g.fillRect(bx, by - 12, bw, 9); g.strokeRect(bx + 0.5, by - 11.5, bw, 9); }
           if (this.below) { g.fillStyle = `rgb(${this.below.join(",")})`; g.fillRect(bx, by + bh + 3, bw, 9); g.strokeRect(bx + 0.5, by + bh + 3.5, bw, 9); }
-          g.font = "12px system-ui, sans-serif"; g.fillStyle = fg; g.textBaseline = "middle";
+          // labels get a thin halo in the background colour so they stay readable over the model
+          const halo = st.halo || null, txt = (s, x, y) => { if (halo) { g.lineWidth = 3; g.strokeStyle = halo; g.lineJoin = "round"; g.strokeText(s, x, y); } g.fillStyle = fg; g.fillText(s, x, y); };
+          g.font = "12px system-ui, sans-serif"; g.textBaseline = "middle";
           const nl = this.levels > 0 ? Math.min(this.levels, Math.max(2, Math.floor(bh / 18))) : 8;
-          for (let k = 0; k <= nl; k++) { const v = lo + (hi - lo) * k / nl, y = by + bh * (1 - k / nl); g.fillText(this.fmt(v * this.unit.k), bx + bw + 6, y); }
+          for (let k = 0; k <= nl; k++) { const v = lo + (hi - lo) * k / nl, y = by + bh * (1 - k / nl); txt(this.fmt(v * this.unit.k), bx + bw + 6, y); }
           g.font = "600 12px system-ui, sans-serif"; g.textBaseline = "top";
-          g.fillText(this.unit.label ? `[${this.unit.label}]` : "", bx, by + bh + (this.below ? 16 : 8));
+          txt(this.unit.label ? `[${this.unit.label}]` : "", bx, by + bh + (this.below ? 16 : 8));
         }
       }
       // logos (bottom-left) from the app
