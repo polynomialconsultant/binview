@@ -12,7 +12,7 @@ your result files never leave your computer.
 
 ## Why
 
-- **No install, no licence server, no dependencies.** It's one HTML file of about 450 KB. Double-click it, or open the hosted page.
+- **No install, no licence server, no dependencies.** It's one HTML file of about 480 KB. Double-click it, or open the hosted page.
 - **Your own readers.** The binout (LSDA) and d3plot readers are written from the file formats in plain
   JavaScript. They don't rely on lasso-python, which is used only as a test oracle, or on any other CAE library.
 - **Private by design.** Files are opened with the browser's file picker and read on your machine. Nothing is
@@ -22,6 +22,7 @@ your result files never leave your computer.
 
 | | |
 |---|---|
+| **Interface** | Desktop CAE layout: menu bar, one toolbar for the current view, docked panels and a status bar. Light theme by default, dark under **View**. |
 | **binout** | Project explorer and entity browser for every database (glstat, matsum, nodout, elout, rcforc, ncforc, sleout, secforc …). Multi-file runs (`binout0000`, `binout0001` …) and several runs at once. |
 | **Units** | The model unit system is set per run (kg-mm-ms by default, plus kg-m-s, ton-mm-s, g-mm-ms, kg-mm-s and lbf-in-s). Curves are stored in SI, and each axis has its own display unit (J/kJ, N/kN, mm/m, ms/s, MPa/GPa …). |
 | **Plotting** | Two y-axes assigned automatically, data tips, axis ranges by double-click, a draggable legend, line colour, style and width, notes, 1 / 1×2 / 2×1 / 2×2 layouts, PNG and CSV export. |
@@ -32,7 +33,7 @@ your result files never leave your computer.
 | **Compare runs** | Up to four linked views (camera, time, colour range) to compare d3plots side by side. |
 | **CAE-style controls** | Rotate about a picked point, pan, zoom at the cursor, box zoom, spin. LS-PrePost, HyperView or ANSA/META mouse bindings. Parts list with show, hide, isolate, colour and transparency. |
 | **Measure** | Probe, node coordinates, distance and angle, with distance and angle plotted against time. Text notes on the model. |
-| **Reports** | Self-contained HTML (document or slides, with a Present mode), or PowerPoint built on your own template with its slide size, masters, layouts and graphics kept unchanged. Optional supplier and customer logos, author, and a date/time stamp. |
+| **Reports** | A report tab with slide thumbnails and a live preview. Self-contained HTML (document or slides, with a Present mode), or PowerPoint built on your own template with its slide size, masters, layouts and graphics kept unchanged. Optional supplier and customer logos, author, and a date/time stamp. |
 | **Sessions** | Save and restore pages, curves, styles and project details as a JSON file. |
 
 <p>
@@ -44,7 +45,7 @@ your result files never leave your computer.
 
 1. Open **[BinView](https://polynomialconsultant.github.io/binview/)** in Chrome or Edge, or download
    [`dist/binview.html`](dist/binview.html) and double-click it.
-2. **Open** your `binout*` files or `d3plot*` family, or **Open folder** on a run directory. You can also drag files onto the window.
+2. **File → Open binout files…** for your `binout*` files or `d3plot*` family, or **File → Open folder of runs…** on a run directory. You can also drag files onto the window.
 3. Pick a variable in the **Project Explorer**, choose entities in the **Entity Browser**, then **Add curve**.
    For 3D results, switch to the **D3plot** tab.
 
