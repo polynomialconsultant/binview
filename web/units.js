@@ -78,6 +78,7 @@ const BVUnits = (() => {
     const n = name.toLowerCase();
     const r = (k, q) => ({ dim: D[k], q: q ?? QNAME[k] });
     if (n === "time" || n === "time_step" || n.endsWith("_time")) return r("time", n === "time_step" ? "Time step" : "Time");
+    if (/percent/.test(n)) return r("none", "Percentage");
     if (/(^|_)ratio($|_)|^nzc$|cycle|^ids?$|^nip$|^iop$|^mat$|^state$|^ts_/.test(n)) return r("none", "");
     if (/^r[xyz]_displacement$|rotation/.test(n)) return r("none", "Rotation");
     if (/^r[xyz]_velocity$/.test(n)) return r("rate");
@@ -91,7 +92,7 @@ const BVUnits = (() => {
     if (/^sig_|stress|pressure|^p$/.test(n)) return r("stress", /pressure|^p$/.test(n) ? "Pressure" : "Stress");
     if (/^eps_|strain/.test(n)) return r("none", "Strain");
     if (/mass/.test(n)) return r("mass");
-    if (/displacement|coordinate|^[xyz]$|deflection|elongation|length|gap/.test(n)) return r("length", /coordinate|^[xyz]$/.test(n) ? "Coordinate" : "Displacement");
+    if (/displacement|coordinate|^[xyz]$|deflection|elongation|length|gap|thickness/.test(n)) return r("length", /coordinate|^[xyz]$/.test(n) ? "Coordinate" : "Displacement");
     if (/volume/.test(n)) return { dim: [0, 3, 0], q: "Volume" };
     if (/temperature/.test(n)) return { dim: null, q: "Temperature" };
     return { dim: null, q: "" };

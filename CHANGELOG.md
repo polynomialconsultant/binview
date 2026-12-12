@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **OpenRadioss / OpenCourant time histories** (`jobT01`, with restart continuations `jobT02` …) open as runs in the
+  Project Explorer and plot like a binout. The reader is `web/radth.js`. It provides:
+  - global energies, plus total energy and an energy ratio that follows the Radioss energy balance;
+  - part and subset variables with titles;
+  - nodes, accelerometers, contacts, rigid walls, sections, rigid bodies, joints and elements;
+  - readable variable names, so units are recognised;
+  - forces stored as impulses converted back to forces;
+  - the existing model checks (energy ratio, hourglass, contact energy, time step, added mass, energy absorbers, peak
+    contact and rigid-wall force).
+  It is checked column by column against OpenCourant's `th_to_csv` on the Bumper Beam example and on the test model,
+  which CI runs.
 - **OpenRadioss / OpenCourant animation files** (`jobA001`, `jobA002` …) open natively in the 3D view, with no
   conversion. The reader (`web/radanim.js`) is written from the file layout. It reads:
   - shells, solids and 1D elements (springs, spot welds, beams), parts and user IDs;
@@ -10,7 +21,7 @@
   - stresses by layer, plastic strain, thickness, velocity and any other written vector or scalar.
   It is checked state by state against OpenCourant's `anim_to_vtk` on the Bumper Beam example and on a new test
   model in `tests/radioss/`, which CI now runs.
-- Opening a run folder skips the other Radioss files (`.rad`, `.out`, `.rst`, `T01`) instead of offering them to the binout reader.
+- Opening a run folder skips the other Radioss files (`.rad`, `.out`, `.rst`) instead of offering them to the binout reader.
 - The probe shows "–" for elements that have no value for the current result.
 - d3plot families with a prefix now open (`job.d3plot`, `job.d3plot01` …, as written by LS-DYNA with `d3plot=` or by the Vortex-Radioss converter for OpenRadioss/OpenCourant results). Several families in one folder open as separate runs, labelled by their prefix.
 

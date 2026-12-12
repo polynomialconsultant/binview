@@ -74,17 +74,19 @@ Each run checks the state count and times, plus random samples of:
 
 It also prints the display-mesh counts.
 
-## Radioss animation tests
+## Radioss tests
 
-The OpenRadioss / OpenCourant animation reader is checked against OpenCourant's own `anim_to_vtk` converter. The
-test model in `tests/radioss/` was written for BinView (MIT):
+The OpenRadioss / OpenCourant readers are checked against OpenCourant's own converters: `anim_to_vtk` for the
+animation files and `th_to_csv` for the time history. The test model in `tests/radioss/` was written for BinView (MIT):
 - a solid bar and a shell strip in tension, in which shells fail and are deleted;
-- its animation files and the converter's output are committed, so the test needs no solver.
+- time-history groups for nodes (with reaction forces), a solid, shells and parts;
+- its result files and the converters' output are committed, so the tests need no solver.
 
 ```
 mkdir -p rad/vtk && tar xzf tests/radioss/reference_vtk.tar.gz -C rad/vtk
 node tests/radioss/dump.js tests/radioss/run rad/out
 python tests/radioss/compare.py rad/vtk rad/out        # needs numpy
+node tests/radioss/check_th.js tests/radioss/run/binview_testT01 tests/radioss/reference_T01.csv
 ```
 
 For every state it compares:
@@ -93,6 +95,10 @@ For every state it compares:
 - shell stress components (upper and lower), von Mises and max principal stress (max of layers);
 - shell plastic strain (upper, lower, max of layers) and thickness;
 - solid von Mises, pressure, max principal stress and stress ZZ, plus solid plastic strain.
+
+For the time history, every column is compared: the Radioss variable name from the solver's `/TH/TITLE` output, the output
+times, and the values. Forces that Radioss stores as impulses are compared after conversion. The tolerance is 1e-5
+relative.
 
 Max principal stress catches any mix-up in the order of the shear components. The tolerance is 1e-5 relative; the
 converter writes about 6 significant digits. [tests/radioss/README.md](../tests/radioss/README.md) explains how to
@@ -110,7 +116,7 @@ BINOUT_SAMPLE=../sample/LS-DYNA-sample/binout QT_QPA_PLATFORM=offscreen python -
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every push and pull request:
-1. **web:** rebuild, check that the committed build is current, then the binout, d3plot and Radioss animation tests.
+1. **web:** rebuild, check that the committed build is current, then the binout, d3plot and Radioss tests.
 2. **python:** the Python version's tests with an offscreen Qt platform.
 
 ## Manual browser checks

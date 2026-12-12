@@ -37,10 +37,10 @@
   const SKIP = new Set(["time", "ids", "cycle", "nip", "iop", "state", "mat", "legend_ids"]);
   const GROUPS = [
     ["Global", "i-globe", (b) => b === "glstat"],
-    ["Parts summary", "i-part", (b) => b === "matsum" || b === "rbdout"],
-    ["Nodes", "i-nodes", (b) => /^(nodout|nodfor|bndout|nodouthf)/.test(b)],
-    ["Elements", "i-elems", (b) => /^(elout|eloutdet)/.test(b)],
-    ["Contacts", "i-contact", (b) => /^(rcforc|ncforc|sleout|rwforc)/.test(b)],
+    ["Parts summary", "i-part", (b) => /^(matsum|rbdout|subset|rbody)$/.test(b)],
+    ["Nodes", "i-nodes", (b) => /^(nodout|nodfor|bndout|nodouthf)/.test(b) || /^(node|accel)$/.test(b)],
+    ["Elements", "i-elems", (b) => /^(elout|eloutdet)/.test(b) || /^(brick|quad|tria|shell|sh3n|beam|truss|spring|sphcel)$/.test(b)],
+    ["Contacts", "i-contact", (b) => /^(rcforc|ncforc|sleout|rwforc)/.test(b) || /^(interface|rwall)$/.test(b)],
     ["Other databases", "i-db", () => true],
   ];
 
@@ -261,14 +261,15 @@
     for (const [label0, files] of groups) {
       busy(true, `Indexing ${label0}…`, 0.02); status(`Indexing ${label0}…`, "busy");
       try {
-        const b = await BV.Binout.open(files, (f) => busy(true, `Indexing ${label0}…`, f));
+        const th = files.every((f) => BVRadTH.isName(f.name));
+        const b = await (th ? BVRadTH.RadTH : BV.Binout).open(files, (f) => busy(true, `Indexing ${label0}…`, f));
         let label = label0, k = 2; while (S.runs.has(label)) label = `${label0} (${k++})`;
         const run = { b, system: S.settings.defsys, cards: [], parts: new Map() };
         S.runs.set(label, run);
         if (b.branches().includes("matsum")) try { run.parts = await b.entityNames("matsum"); if (!run.parts.size) { const ids = await b.ids("matsum"); if (ids) ids.forEach((i) => run.parts.set(i, "")); } } catch {}
         S.open.add("runs"); S.open.add(`run:${label}`); for (const [g] of GROUPS) S.open.add(`grp:${label}:${g}`);
         await runInsights(label);
-        status(`Opened ${label}: ${b.files.length} file(s), ${b.branches().length} databases` + (b.truncated.length ? ` – truncated tail in ${b.truncated.join(", ")}` : ""));
+        status(th ? `Opened ${label} (Radioss time history): ${b.summary()}` + (b.truncated.length ? ` – incomplete last output in ${b.truncated.join(", ")}` : "") : `Opened ${label}: ${b.files.length} file(s), ${b.branches().length} databases` + (b.truncated.length ? ` – truncated tail in ${b.truncated.join(", ")}` : ""));
         if (!S.model.run && b.branches().includes("nodout")) { S.model.run = label; buildPreview(); }
       } catch (e) { status(`${label0}: ${e.message}`, "err"); }
     }
@@ -341,7 +342,8 @@
             const isOn = on && S.comp.comp === c;
             const lf = node(4, `<span class="chev"></span>${icon("i-var")}<span class="lbl">${escapeHtml(c.toUpperCase())}</span>`, `leaf${isOn ? " on" : ""}`, `c:${label}:${br}:${c}`,
               () => selectComp(label, br, c), () => { selectComp(label, br, c).then(() => plotSelected(true)); });
-            lf.title = `${pretty(c)} · ${U.guess(c).q || "value"} · double-click to plot`;
+            const rn = run.b.radiossName && run.b.radiossName(br, c);
+            lf.title = `${pretty(c)}${rn ? ` (Radioss ${rn})` : ""} · ${U.guess(c).q || "value"} · double-click to plot`;
           }
         }
       }
@@ -1750,14 +1752,27 @@
     // 3D results: LS-DYNA d3plot families and OpenRadioss / OpenCourant animation files (jobA001 …)
     const isMesh = (n) => BVD3.isD3plotName(n) || BVRad.isAnimName(n);
     // other files of a Radioss run that are not read (yet): input decks, listings, restarts, time history
-    const radAux = (n) => /(T\d{2}|_\d{4}\.(rad|out)|_\d{4}_\d{4}\.rst|\.vtk|\.csv)$/i.test(n);
+    const radAux = (n) => /(_\d{4}\.(rad|out)|_\d{4}_\d{4}\.rst|_TITLES|\.vtk|\.csv)$/i.test(n);
+    // Radioss time histories (jobT01, restart continuations jobT02 …), grouped per folder and job
+    const thGroups = (list) => {
+      const g = new Map();
+      for (const f of list) {
+        const rel = f.webkitRelativePath || f._rel || "", dir = rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : "";
+        const pre = BVRadTH.prefix(f.name), key = `${dir}|${pre}`;
+        if (!g.has(key)) g.set(key, [pre || (dir ? dir.split("/").pop() : "T01"), []]);
+        g.get(key)[1].push(f);
+      }
+      return [...g.values()];
+    };
     const openAny = (all) => {
-      const d3 = all.filter((x) => isMesh(x.name)), bin = all.filter((x) => !isMesh(x.name) && !radAux(x.name));
+      const d3 = all.filter((x) => isMesh(x.name)), th = all.filter((x) => BVRadTH.isName(x.name)),
+        bin = all.filter((x) => !isMesh(x.name) && !radAux(x.name) && !BVRadTH.isName(x.name));
+      if (th.length) openRuns(thGroups(th));
       if (bin.length) openRuns(groupFiles(bin));
       if (d3.length) openD3(d3groups(d3));
     };
     $("#fileinput").onchange = (e) => { const f = [...e.target.files]; e.target.value = ""; openAny(f); };
-    $("#dirinput").onchange = (e) => { const f = [...e.target.files].filter((x) => /^binout\d*$/i.test(x.name) || isMesh(x.name)); e.target.value = ""; if (!f.length) return status("No binout, d3plot or Radioss animation (A001 …) files in that folder", "err"); openAny(f); };
+    $("#dirinput").onchange = (e) => { const f = [...e.target.files].filter((x) => /^binout\d*$/i.test(x.name) || isMesh(x.name) || BVRadTH.isName(x.name)); e.target.value = ""; if (!f.length) return status("No binout, d3plot or Radioss (A001 …, T01) files in that folder", "err"); openAny(f); };
     $("#csvinput").onchange = (e) => { importCSV([...e.target.files]); e.target.value = ""; };
     $("#sessinput").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) loadSession(f); };
     document.addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("dropping"); });
@@ -1766,9 +1781,10 @@
       e.preventDefault(); document.body.classList.remove("dropping");
       const files = await droppedFiles(e.dataTransfer);
       const csv = files.filter((f) => /\.csv$/i.test(f.name)), bin = files.filter((f) => /^binout\d*$/i.test(f.name)), ses = files.filter((f) => /bvsession|\.json$/i.test(f.name));
-      const d3 = files.filter((f) => isMesh(f.name));
+      const d3 = files.filter((f) => isMesh(f.name)), th = files.filter((f) => BVRadTH.isName(f.name));
+      if (th.length) openRuns(thGroups(th));
       if (csv.length) importCSV(csv); if (bin.length) openRuns(groupFiles(bin)); if (ses.length) loadSession(ses[0]); if (d3.length) openD3(d3groups(d3));
-      if (!csv.length && !bin.length && !ses.length && !d3.length) status("Drop binout, d3plot or Radioss animation (A001 …) files, a folder containing them, CSV or a session file", "err");
+      if (!csv.length && !bin.length && !ses.length && !d3.length && !th.length) status("Drop binout, d3plot or Radioss (A001 …, T01) files, a folder containing them, CSV or a session file", "err");
     });
 
     // d3plot view

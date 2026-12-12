@@ -513,4 +513,26 @@ pull
 #funct_IDT       Dir   skew_ID sensor_ID  grnod_ID  frame_ID     Icoor
          1         X         0         0         2         0         0
                    0                  10                   0                   0
+/TH/NODE/1
+nodes
+DEF       REACX     REACY     REACZ     
+         1
+         5
+       185
+        95
+/TH/BRICK/2
+bricks
+DEF       
+         1         2        37        40
+/TH/SHELL/3
+shells
+DEF       
+        81
+        82
+       117
+       120
+/TH/PART/4
+parts
+DEF       
+         1         2
 /END

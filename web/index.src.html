@@ -1195,10 +1195,10 @@ table.stab .cdot { width: 8px; height: 8px; margin-right: 5px; }
 
 <dialog id="aboutdlg">
   <h2>BinView v2.2</h2>
-  <p class="muted" style="margin-top:0">LS-DYNA post-processor for binout and d3plot, plus OpenRadioss / OpenCourant animation files · one HTML file, works offline, files never leave this computer.</p>
+  <p class="muted" style="margin-top:0">LS-DYNA post-processor for binout and d3plot, plus OpenRadioss / OpenCourant animation and time-history files · one HTML file, works offline, files never leave this computer.</p>
   <ul>
     <li><b>Menus:</b> every command is in the menu bar (File, Edit, View, Plot, Model, Report, Tools, Window, Help). The toolbar shows the tools of the current tab; hover a button for its name.</li>
-    <li><b>Open:</b> <i>File → Open binout files…</i> for a run's binout, a d3plot family or Radioss animation files (<code>jobA001</code> …), <i>File → Open folder of runs…</i> for several runs (each sub-folder is a run), or drop files on the window. Set each run's model unit system under <i>Tools → Units</i>.</li>
+    <li><b>Open:</b> <i>File → Open binout files…</i> for a run's binout, a d3plot family, or Radioss animation files (<code>jobA001</code> …) and time histories (<code>jobT01</code>), <i>File → Open folder of runs…</i> for several runs (each sub-folder is a run), or drop files on the window. Set each run's model unit system under <i>Tools → Units</i>.</li>
     <li><b>Project Explorer:</b> run → database → variable. Pick entities in the <b>Entity Browser</b>, then <i>Add curve</i> (or double-click).</li>
     <li><b>Plot:</b> click a curve to pin a data tip · drag = zoom · <kbd>Shift</kbd>+drag = pan · wheel = zoom · double-click = fit · double-click an axis to set its range · drag the legend.</li>
     <li><b>Two y axes</b> happen automatically for different quantities; <b>L/R</b> switches. Cross-plot then Integrate gives energy vs displacement.</li>
@@ -1221,6 +1221,7 @@ table.stab .cdot { width: 8px; height: 8px; margin-right: 5px; }
 <script>/*@MODEL@*/</script>
 <script>/*@D3PLOT@*/</script>
 <script>/*@RADANIM@*/</script>
+<script>/*@RADTH@*/</script>
 <script>/*@D3VIEW@*/</script>
 <script>/*@APP@*/</script>
 </body>

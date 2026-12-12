@@ -550,10 +550,12 @@ const BV = (() => {
 
     if (br.has("glstat")) {
       const g = "glstat", ke = await col(g, "kinetic_energy"), ie = await col(g, "internal_energy"),
-        te = await col(g, "total_energy"), hg = await col(g, "hourglass_energy"), si = await col(g, "sliding_interface_energy");
+        te = await col(g, "total_energy"), hg = await col(g, "hourglass_energy");
+      // LS-DYNA calls contact energy sliding_interface_energy; Radioss (T01) contact_energy
+      const siName = b.components(g).includes("sliding_interface_energy") ? "sliding_interface_energy" : "contact_energy", si = await col(g, siName);
       cards.push({ level: "info", title: "Energy balance", value: te ? `total ${fmtE(maxv(te) * S(U.D.energy))}` : "",
         detail: "Kinetic, internal, hourglass, sliding and total energy on one page.",
-        plot: { branch: g, comps: ["kinetic_energy", "internal_energy", "hourglass_energy", "sliding_interface_energy", "total_energy", "external_work"].filter((c) => b.components(g).includes(c)) } });
+        plot: { branch: g, comps: ["kinetic_energy", "internal_energy", "hourglass_energy", "sliding_interface_energy", "contact_energy", "total_energy", "external_work"].filter((c) => b.components(g).includes(c)) } });
       const er = await col(g, "energy_ratio");
       if (er) {
         const v = er.filter((q) => q > 0), lo = minv(v), hi = maxv(v), dev = Math.max(Math.abs(1 - lo), Math.abs(hi - 1));
@@ -569,9 +571,9 @@ const BV = (() => {
       }
       if (si && te) {
         const neg = -Math.min(0, minv(si)), r = neg / Math.max(maxv(te), 1e-30);
-        cards.push({ level: lvl(r, 0.01, 0.05), title: "Sliding interface energy", value: neg ? `min ${pct(-r)} of total` : "no negative energy",
+        cards.push({ level: lvl(r, 0.01, 0.05), title: siName === "contact_energy" ? "Contact energy" : "Sliding interface energy", value: neg ? `min ${pct(-r)} of total` : "no negative energy",
           detail: r < 0.01 ? "Negative contact energy is negligible." : "Large negative sliding energy points to initial penetrations or contact instability.",
-          plot: { branch: g, comps: ["sliding_interface_energy", "total_energy"] } });
+          plot: { branch: g, comps: [siName, "total_energy"] } });
       }
       const ts = await col(g, "time_step");
       if (ts) {
@@ -585,10 +587,10 @@ const BV = (() => {
             detail: `Initial ${fmtT(t0 * S(U.D.time))}, minimum ${fmtT(mn * S(U.D.time))}${where}.`, plot: { branch: g, comps: ["time_step"] } });
         }
       }
-      const pm = await col(g, "percentage_increase"), am = await col(g, "added_mass");
+      const pm = (await col(g, "percentage_increase")) || (await col(g, "added_mass_percentage")), am = await col(g, "added_mass");
       if (pm && maxv(pm) > 0) {
         const v = maxv(pm) / 100;
-        cards.push({ level: lvl(v, 0.01, 0.05), title: "Mass scaling", value: `+${pct(v)} mass`, detail: "Added mass from selective/conventional mass scaling.", plot: { branch: g, comps: ["percentage_increase"] } });
+        cards.push({ level: lvl(v, 0.01, 0.05), title: "Mass scaling", value: `+${pct(v)} mass`, detail: "Added mass from selective/conventional mass scaling.", plot: { branch: g, comps: [b.components(g).includes("percentage_increase") ? "percentage_increase" : "added_mass_percentage"] } });
       } else if (am && maxv(am) > 0) {
         cards.push({ level: "warn", title: "Mass scaling", value: `${(maxv(am) * S(U.D.mass)).toPrecision(3)} kg added`, detail: "Added mass reported by glstat.", plot: { branch: g, comps: ["added_mass"] } });
       }
@@ -611,19 +613,19 @@ const BV = (() => {
       }
     }
 
-    for (const path of ["rcforc", "sleout"]) {
+    for (const path of ["rcforc", "sleout", "interface", "rwall"]) {
       if (!br.has(path)) continue;
       const comps = b.components(path);
       const fx = comps.includes("x_force") ? "x_force" : null;
-      if (path === "rcforc" && fx) {
+      if (path !== "sleout" && fx) {
         const X = await b.read(path, "x_force"), Y = await b.read(path, "y_force"), Z = await b.read(path, "z_force"), labels = await b.columnLabels(path, "x_force");
         let best = [null, 0];
         for (let j = 0; j < X.ncol; j++) for (let i = 0; i < X.nrow; i++) {
           const k = i * X.ncol + j, r = Math.hypot(X.data[k] || 0, Y.data[k] || 0, Z.data[k] || 0);
           if (r > best[1]) best = [labels[j], r];
         }
-        if (best[0]) cards.push({ level: "info", title: "Peak contact force", value: fmtF(best[1] * S(U.D.force)),
-          detail: `Largest resultant contact force, interface ${best[0]}.`, plot: { branch: path, comps: ["x_force", "y_force", "z_force"], ids: [best[0]] } });
+        if (best[0]) cards.push({ level: "info", title: path === "rwall" ? "Peak rigid-wall force" : "Peak contact force", value: fmtF(best[1] * S(U.D.force)),
+          detail: `Largest resultant ${path === "rwall" ? "rigid-wall" : "contact"} force, ${path === "rwall" ? "wall" : "interface"} ${best[0]}.`, plot: { branch: path, comps: ["x_force", "y_force", "z_force"], ids: [best[0]] } });
       }
     }
     return cards;

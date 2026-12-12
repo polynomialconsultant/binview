@@ -45,6 +45,8 @@ jobs:
           mkdir -p rad/vtk && tar xzf tests/radioss/reference_vtk.tar.gz -C rad/vtk
           node tests/radioss/dump.js tests/radioss/run rad/out
           python tests/radioss/compare.py rad/vtk rad/out
+      - name: Radioss time-history reader against OpenCourant th_to_csv
+        run: node tests/radioss/check_th.js tests/radioss/run/binview_testT01 tests/radioss/reference_T01.csv
 
   python:
     name: Python version – tests

@@ -31,6 +31,10 @@ for i in range(NX):
         eid += 1; shells.append((eid, sg[i, j], sg[i + 1, j], sg[i + 1, j + 1], sg[i, j + 1]))
 fixed = [grid[0, j, k] for j in range(3) for k in range(3)] + [sg[0, j] for j in range(5)]
 pulled = [grid[NX, j, k] for j in range(3) for k in range(3)] + [sg[NX, j] for j in range(5)]
+def th(kind, gid, title, var, obj):
+    rows = lambda v, fmt, w=10: "\n".join("".join(fmt(x) for x in v[k:k + w]) for k in range(0, len(v), w))
+    per = 1 if kind in ("NODE", "SHELL") else 10      # these take one object (and an optional skew) per line
+    return f"/TH/{kind}/{gid}\n{title}\n" + rows(var, lambda x: f"{x:<10}") + "\n" + rows(obj, lambda x: f"{x:10d}", per)
 sep = "#---1----|----2----|----3----|----4----|----5----|----6----|----7----|----8----|----9----|---10----|"
 D = [f"#RADIOSS STARTER\n/BEGIN\n{job}\n      2022         0\n" + f"{'kg':>20}{'mm':>20}{'ms':>20}\n" * 2 + sep,
      "/TITLE\nBinView reader test: necked bar and strip in tension with element deletion",
@@ -46,6 +50,11 @@ D = [f"#RADIOSS STARTER\n/BEGIN\n{job}\n      2022         0\n" + f"{'kg':>20}{'
      "/BCS/2\npulled_end_lateral\n#  Tra rot   skew_ID  grnod_ID\n   011 111         0         2",
      "/FUNCT/1\nramp\n" + f(0) + f(0) + "\n" + f(0.1) + f(1) + "\n" + f(100) + f(1),
      "/IMPVEL/1\npull\n#funct_IDT       Dir   skew_ID sensor_ID  grnod_ID  frame_ID     Icoor\n         1         X         0         0         2         0         0\n" + f(0) + f(10.0) + f(0) + f(0),
+     # time-history groups: nodes (with reactions at the fixed end), solids, shells and parts
+     th("NODE", 1, "nodes", ["DEF", "REACX", "REACY", "REACZ"], [fixed[0], fixed[4], pulled[4], grid[NX // 2, 1, 1]]),
+     th("BRICK", 2, "bricks", ["DEF"], [1, 2, 37, 40]),
+     th("SHELL", 3, "shells", ["DEF"], [81, 82, 117, 120]),
+     th("PART", 4, "parts", ["DEF"], [1, 2]),
      "/END"]
 (out / f"{job}_0000.rad").write_text("\n".join(D) + "\n")
 (out / f"{job}_0001.rad").write_text(f"""/RUN/{job}/1/
@@ -65,6 +74,7 @@ D = [f"#RADIOSS STARTER\n/BEGIN\n{job}\n      2022         0\n" + f"{'kg':>20}{'
 0.67 1.0E-6
 /DT/SHELL/DEL
 0.67 1.0E-6
+/TH/TITLE
 /TFILE/0
 0.01
 /PRINT/-1000
