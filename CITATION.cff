@@ -10,8 +10,8 @@ doi: "10.5281/zenodo.25026136"
 repository-code: "https://github.com/polynomialconsultant/binview"
 url: "https://polynomialconsultant.github.io/binview/"
 license: MIT
-version: "2.1.1"
-date-released: "2026-12-09"
+version: "2.2.0"
+date-released: "2026-12-12"
 keywords:
   - LS-DYNA
   - d3plot
