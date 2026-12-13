@@ -3,7 +3,7 @@
 [![Software DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25026136.svg)](https://doi.org/10.5281/zenodo.25026136) [![Preprint DOI](https://img.shields.io/badge/preprint-10.5281%2Fzenodo.25026660-blue)](https://doi.org/10.5281/zenodo.25026660)
 
 **An LS-DYNA post-processor in a single HTML file.** It plots `binout` time histories, shows `d3plot`
-results in 3D and writes reports in HTML or PowerPoint. It also opens OpenRadioss / OpenCourant animation and time-history files. It runs offline in any current browser, and
+results in 3D and writes reports in HTML or PowerPoint. It also opens OpenRadioss / OpenCourant animation and time-history files, and Nastran / OptiStruct OP2 results. It runs offline in any current browser, and
 your result files never leave your computer.
 
 **[Open BinView](https://polynomialconsultant.github.io/binview/)** · [Download `binview.html`](dist/binview.html) · [Documentation](docs/README.md)
@@ -12,8 +12,8 @@ your result files never leave your computer.
 
 ## Why
 
-- **No install, no licence server, no dependencies.** It's one HTML file of about 540 KB. Double-click it, or open the hosted page.
-- **Your own readers.** The binout (LSDA), d3plot and Radioss animation and time-history readers are written from the file formats in plain
+- **No install, no licence server, no dependencies.** It's one HTML file of about 600 KB. Double-click it, or open the hosted page.
+- **Your own readers.** The binout (LSDA), d3plot, Radioss and Nastran OP2 / input-deck readers are written from the file formats in plain
   JavaScript. They don't rely on lasso-python, which is used only as a test oracle, or on any other CAE library.
 - **Private by design.** Files are opened with the browser's file picker and read on your machine. Nothing is
   uploaded, and the page makes no network requests, including when you use it from GitHub Pages.
@@ -31,6 +31,8 @@ your result files never leave your computer.
 | **Insights** | Automatic checks when a run opens: energy ratio, hourglass, negative sliding energy, time-step drop, mass scaling, erosion and energy absorbers. Each card plots its evidence in one click. |
 | **d3plot** | WebGL mesh view of shells, solids, thick shells and beams. Fringes: displacement, velocity, von Mises, pressure, principal stress, plastic strain, thickness … with layer choice, deformation scale and element deletion. |
 | **OpenRadioss / OpenCourant** | Animation files (`jobA001` …) open natively in the same 3D view: shells, solids, spot welds, rigid walls, stresses by layer, plastic strain, thickness and element deletion. d3plots converted with Vortex-Radioss open too. Time histories (`jobT01`) plot like a binout: energies with energy ratio, part energies, contact, rigid-wall and section forces (converted from impulses), nodes, accelerometers, rigid bodies and elements. |
+| **Nastran / OptiStruct** | OP2 results from MSC, NX / Simcenter, OptiStruct and MYSTRAN, with the mesh from the OP2 or from the input deck (.bdf, .fem, .dat): static load cases and normal modes, displacements in the basic system (local output systems transformed), shell and solid stresses, bar and rod stresses, strains, frequencies, animated mode shapes. |
+| **Solver profile** | A Solver list (Auto, LS-DYNA, OpenRadioss, Nastran / OptiStruct) sets the open hints, file filter and default units; every run is tagged with the solver that wrote it. |
 | **Compare runs** | Up to four linked views (camera, time, colour range) to compare d3plots side by side. |
 | **CAE-style controls** | Rotate about a picked point, pan, zoom at the cursor, box zoom, spin. LS-PrePost, HyperView or ANSA/META mouse bindings. Parts list with show, hide, isolate, colour and transparency. |
 | **Measure** | Probe, node coordinates, distance and angle, with distance and angle plotted against time. Text notes on the model. |
@@ -46,7 +48,7 @@ your result files never leave your computer.
 
 1. Open **[BinView](https://polynomialconsultant.github.io/binview/)** in Chrome or Edge, or download
    [`dist/binview.html`](dist/binview.html) and double-click it.
-2. **File → Open binout files…** for your `binout*` files, `d3plot*` family or Radioss `jobA001…` and `jobT01` files, or **File → Open folder of runs…** on a run directory. You can also drag files onto the window.
+2. **File → Open result files…** for your `binout*` files, `d3plot*` family Radioss `jobA001…` and `jobT01` files, or a Nastran `.op2` with its deck, or **File → Open folder of runs…** on a run directory. You can also drag files onto the window.
 3. Pick a variable in the **Project Explorer**, choose entities in the **Entity Browser**, then **Add curve**.
    For 3D results, switch to the **D3plot** tab.
 
@@ -59,6 +61,7 @@ More in the [getting-started guide](docs/getting-started.md).
 - [Units, filters, math and crash metrics](docs/filters-math-units.md)
 - [d3plot viewer: results, comparing runs, controls and measurements](docs/d3plot.md)
 - [OpenRadioss and OpenCourant results](docs/radioss.md)
+- [Nastran and OptiStruct results](docs/nastran.md)
 - [Reports: HTML, PowerPoint, templates and logos](docs/reports.md)
 - [Architecture and file formats](docs/architecture.md)
 - [Building and testing](docs/testing.md)
@@ -72,7 +75,7 @@ index.html              built app, served by GitHub Pages
 dist/binview.html       the same file, to download and use offline
 web/                    source of the HTML app (JavaScript modules, page, build script)
 python/                 Python version (numpy + PySide6 + matplotlib), older interface
-tests/                  checks for the binout, d3plot and Radioss readers
+tests/                  checks for the binout, d3plot, Radioss and Nastran readers
 docs/                   documentation and screenshots
 .github/workflows/      CI: rebuild check and tests on every push
 ```
@@ -95,6 +98,8 @@ Current Chrome, Edge, Firefox and Safari. The d3plot view needs WebGL2, and Powe
 - **d3plot:** femzip-compressed files, SPH and airbag particles and CFD data are not read. Higher-order
   elements are drawn using their corner nodes. Deleted solids leave a hole, because inner faces aren't rebuilt.
 - **Radioss:** H3D output, SPH particles and remeshed runs aren't read.
+- **Nastran:** frequency response, transient, random and complex results, SORT2 tables, HDF5 (`.h5`), superelements
+  and composite ply stresses aren't read yet.
 - **Double precision:** d3plot double-precision support is tested on converted files, not yet on output written by LS-DYNA.
 - **PowerPoint:** output is checked with python-pptx and LibreOffice. Please report anything PowerPoint itself complains about.
 - **Sessions:** d3plot views, measurements and notes are not yet saved in session files.
@@ -119,6 +124,9 @@ The design and verification are described in a preprint:
 - **Radioss reference:** OpenCourant's `anim_to_vtk` and `th_to_csv` converters provided the expected values for
   the Radioss tests. Their output is stored under `tests/radioss/`. BinView doesn't use their code. The lists of
   time-history variable names (`FNX`, `REACX` …) were extracted from the OpenRadioss starter source.
+- **Nastran reference:** [pyNastran](https://github.com/SteveDoyle2/pyNastran) (BSD) is the reference for the Nastran
+  tests, which also use a few of its example models; [MYSTRAN](https://github.com/MYSTRANsolver/MYSTRAN) (MIT) produced
+  the OP2 files of the BinView test model. BinView doesn't use their code.
 
 ## Licence
 

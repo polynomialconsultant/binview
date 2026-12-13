@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- **Nastran / OptiStruct OP2 results** (`web/op2.js`) open in the 3D view. Supported writers are MSC Nastran,
+  NX / Simcenter Nastran, OptiStruct and MYSTRAN. What is read:
+  - the mesh from the OP2, or from the input deck opened with it (`web/bdf.js`: small, large and free field, INCLUDE
+    files, part names from HyperMesh, ANSA and Femap comments);
+  - static load cases and normal modes, with frequencies;
+  - displacements transformed from local output systems to basic;
+  - shell (both fibres) and solid stresses, bar, beam, rod and spring stresses, strains and constraint forces.
+
+  Play animates mode shapes. Checked against pyNastran on twelve cases (MSC, NX, OptiStruct and MYSTRAN-generated
+  models), which CI runs.
+- **Solver profile:** a Solver list at the top right (Auto, LS-DYNA, OpenRadioss / OpenCourant, Nastran / OptiStruct)
+  sets the open hints, the file filter and the default units. Each run in the Project Explorer shows a solver tag.
+  "File → Open binout files…" is now "Open result files…".
+- The 3D view shows a state label from the reader where it has one (load case or mode), and opens Nastran results
+  at the first state.
+- Notes from the readers (INCLUDE files not opened, result types not read) are shown in the status bar.
 - **OpenRadioss / OpenCourant time histories** (`jobT01`, with restart continuations `jobT02` …) open as runs in the
   Project Explorer and plot like a binout. The reader is `web/radth.js`. It provides:
   - global energies, plus total energy and an energy ratio that follows the Radioss energy balance;

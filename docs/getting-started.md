@@ -12,10 +12,12 @@ Either way, files you open are read by your browser on your computer. Nothing is
 
 | What | How |
 |---|---|
-| A binout run | **File → Open binout files…** (or the open button) → select `binout` or all of `binout0000`, `binout0001` … |
+| A binout run | **File → Open result files…** (or the open button) → select `binout` or all of `binout0000`, `binout0001` … |
 | Several runs | **File → Open folder of runs…**: every sub-folder that contains binout files becomes a run |
-| A d3plot family | **File → Open binout files…** or **Model → Open d3plot…** → select `d3plot`, `d3plot01`, `d3plot02` … (all of them); prefixed names such as `job.d3plot01` work too |
+| A d3plot family | **File → Open result files…** or **Model → Open d3plot…** → select `d3plot`, `d3plot01`, `d3plot02` … (all of them); prefixed names such as `job.d3plot01` work too |
 | Both | Select the binout and d3plot files together, or open the run folder |
+| OpenRadioss / OpenCourant | Animation files `jobA001` … and the time history `jobT01`. See [OpenRadioss and OpenCourant](radioss.md) |
+| Nastran / OptiStruct | The `.op2` together with its input deck (`.bdf`, `.fem`, `.dat` and INCLUDE files). See [Nastran and OptiStruct](nastran.md) |
 | Drag and drop | Drop files or a folder anywhere on the window |
 | CSV curves | **File → Import CSV curves…** or drop a `.csv` file; units in the header (`Force [kN]`) are recognised |
 | A saved session | **File → Open session…**, or drop the `.bvsession.json` file |
@@ -23,6 +25,18 @@ Either way, files you open are read by your browser on your computer. Nothing is
 Before reading curves, set the **model unit system** of each run under **Units** in the right pane.
 The default is *kg · mm · ms*, which gives kN, GPa and J. LS-DYNA files don't record their units, so this is
 the one thing BinView can't detect.
+
+### Solver
+
+The **Solver** list at the top right picks a profile: *Auto-detect*, *LS-DYNA*, *OpenRadioss / OpenCourant* or
+*Nastran / OptiStruct*. It sets three things:
+- the wording of the open hints;
+- the file filter of the open dialog;
+- the default model units for new runs. LS-DYNA and Radioss use kg · mm · ms, and Nastran uses ton · mm · s, which
+  gives N and MPa.
+
+Files are always recognised by their content, so results of any solver open whatever is selected. Each run in the
+Project Explorer carries a small tag with the solver that wrote it: DYNA, RAD or NAS.
 
 ## The screen
 

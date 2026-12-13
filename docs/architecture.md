@@ -15,6 +15,8 @@ web/
   d3plot.js       BVD3       d3plot reader and display-mesh builder
   radanim.js      BVRad      OpenRadioss / OpenCourant animation reader (same interface as the d3plot reader)
   radth.js        BVRadTH    OpenRadioss / OpenCourant time-history (T01) reader (same interface as the binout reader)
+  op2.js          BVOP2      Nastran / OptiStruct OP2 reader: mesh, coordinate systems, load cases, modes, stresses
+  bdf.js          BVBDF      Nastran input-deck reader (mesh for OP2 files without geometry, part names)
   d3view.js       BVD3View   WebGL2 viewer: fringes, colour maps, navigation, picking, overlay
   app.js          BVApp      the user interface: state, explorer, pages, panels, d3plot tab, report tab
   index.src.html             layout, styles and icons, with /*@TAG@*/ slots for the modules
@@ -131,6 +133,43 @@ source. Forces stored as impulses are differentiated with central differences, a
 The reader exposes the binout reader's interface (`branches`, `components`, `read`, `column`, `ids`, `entityNames`,
 `columnLabels`), so nothing else in the app knows which solver wrote a run. `glstat` and `matsum` use LS-DYNA's
 names for the energies, so the existing model checks apply to Radioss runs too.
+
+## Nastran OP2 and deck readers
+
+An OP2 file is a Fortran sequential file, like the Radioss T01. `op2.js` walks it once, following the table grammar:
+1. a table name, then the marker −1;
+2. a trailer, then the marker triple [−2, 1, 0];
+3. a header, then numbered sub-records separated by [−k, 1, 0];
+4. a final 0.
+
+A logical record can be split into several framed pieces. Words are 4 or 8 bytes, in either byte order.
+
+**What is kept.** Small records are kept in memory: trailers, headers, the 146-word "ident" record that describes each
+result block, and the geometry and eigenvalue tables. Result blocks are kept only as byte ranges and read with
+`File.slice` when a state is shown, so a large OP2 opens without being loaded.
+
+**Mesh.**
+- From the OP2: `GEOM1`/`GEOM1S` grids and coordinate systems, `GEOM2` elements, `GEOM4` rigid elements and `EPT`
+  property types.
+- Some element cards come in two or three record lengths, depending on the Nastran version. BinView picks the length
+  that divides the record and whose entries name existing grids; only the element ID, property and nodes are used.
+- When the OP2 has no geometry, `bdf.js` reads the same items from the input deck: small, large and free field, tabs,
+  continuations and INCLUDE files.
+
+**Coordinates.** Coordinate systems are resolved in dependency order (CORD2* relative to other systems, CORD1* from
+grids) and grid positions are transformed to basic. Displacements written in a grid's output system are rotated to
+basic with the local basis at the grid, for cylindrical and spherical systems as well as rectangular ones.
+
+**States.** Each result block's ident gives the analysis type, subcase and mode, time or load step. Blocks with the
+same key form one state. MYSTRAN writes normal-mode stresses with the statics code and the mode number in word 5;
+those blocks are matched to their mode.
+
+**Stresses.** They are taken at shell centres (both fibres) and solid centres for the element types listed in
+[Nastran and OptiStruct](nastran.md). von Mises, principal stresses (in-plane for shells) and pressure are computed
+from the components.
+
+The model exposes the d3plot reader's interface, plus `stateLabel(s)` for "Subcase 2 · LABEL" or "Mode 3 · 535.6 Hz",
+`stateKind` ("mode" makes Play oscillate the mode shape) and `kind = "nastran"`.
 
 ## WebGL viewer
 

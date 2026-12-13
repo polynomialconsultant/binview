@@ -47,7 +47,7 @@
   const S = {
     runs: new Map(), pages: [], cur: 0, view: "page", sel: [], comp: null, entSel: [], entAnchor: null,
     open: new Set(), lastFilter: null, project: {}, template: null, attachments: [],
-    settings: { sv: 4, theme: "light", accent: "blue", preset: "mm-ms-kN-MPa", defsys: "kg-mm-ms", aspect: "fill", hideLeft: false, hideRight: false },
+    settings: { sv: 4, solver: "auto", theme: "light", accent: "blue", preset: "mm-ms-kN-MPa", defsys: "kg-mm-ms", aspect: "fill", hideLeft: false, hideRight: false },
     model: { run: null, field: "disp", data: null, playing: null },
   };
   window.BVApp = S;
@@ -67,6 +67,28 @@
   }
   function out(text) { const o = $("#out"); o.textContent += text + "\n"; o.scrollTop = o.scrollHeight; }
   const icon = (id, cls = "i") => `<svg class="${cls}"><use href="#${id}"/></svg>`;
+
+  // -------------------------------------------------------- solver profile
+  // The profile only sets wording, the file filter and the default model units; files are always
+  // recognised by their own content, so results of any solver open whatever is selected.
+  const SOLVERS = {
+    auto: { label: "Auto-detect", files: "binout, d3plot, Radioss or Nastran OP2 files", accept: "" },
+    lsdyna: { label: "LS-DYNA", files: "binout or d3plot files", accept: "", sys: "kg-mm-ms" },
+    radioss: { label: "OpenRadioss / OpenCourant", files: "Radioss animation (jobA001 …) or time-history (jobT01) files", accept: "", sys: "kg-mm-ms" },
+    nastran: { label: "Nastran / OptiStruct", files: "OP2 files with their input deck (.bdf, .fem, .dat)", accept: ".op2,.bdf,.fem,.dat,.nas,.blk,.inc,.pch", sys: "ton-mm-s" },
+  };
+  const solverProfile = () => SOLVERS[S.settings.solver] || SOLVERS.auto;
+  /** which solver wrote an opened run or model */
+  const solverOf = (x) => (x && x.kind === "radioss" ? "OpenRadioss" : x && x.kind === "nastran" ? "Nastran" : "LS-DYNA");
+  const solverTag = (x) => { const n = solverOf(x); return `<span class="stag" title="${n}">${{ "LS-DYNA": "DYNA", OpenRadioss: "RAD", Nastran: "NAS" }[n]}</span>`; };
+  function applySolver() {
+    const p = solverProfile();
+    $("#solver").value = S.settings.solver in SOLVERS ? S.settings.solver : "auto";
+    $("#fileinput").accept = p.accept;
+    $("#drop-hint").textContent = `Drop ${p.files}, or a folder of runs, here`;
+    $("#rb-open").title = `Open ${p.files}`;
+    renderTree();
+  }
 
   // -------------------------------------------------------- settings
   function applySettings() {
@@ -298,17 +320,17 @@
   // ------------------------------------------------- project explorer
   function renderTree() {
     const t = $("#tree"); t.innerHTML = "";
-    if (!S.runs.size && !S.d3.size) { t.innerHTML = `<div class="tree-empty">No runs yet.<br>Use <b>File → Open binout files…</b>, or drop binout or d3plot files (or a folder of runs) onto the window.</div>`; return; }
+    if (!S.runs.size && !S.d3.size) { t.innerHTML = `<div class="tree-empty">No runs yet.<br>Use <b>File → Open result files…</b>, or drop ${solverProfile().files} (or a folder of runs) onto the window.</div>`; return; }
     const node = (d, html, cls, key, onclick, ondbl) => {
       const el = document.createElement("div"); el.className = `tn ${cls || ""}`; el.style.setProperty("--d", d); el.innerHTML = html;
       if (key !== undefined) el.dataset.key = key;
       el.onclick = onclick; if (ondbl) el.ondblclick = ondbl; t.appendChild(el); return el;
     };
     if (S.d3.size) {
-      node(0, `<span class="chev">▼</span>${icon("i-cube")}<span class="lbl"><b>d3plot models</b></span><span class="tag">${S.d3.size}</span>`, "grp");
+      node(0, `<span class="chev">▼</span>${icon("i-cube")}<span class="lbl"><b>3D models</b></span><span class="tag">${S.d3.size}</span>`, "grp");
       for (const [label, r] of S.d3) {
         const cur = d3vp() && d3vp().label;
-        const el = node(1, `<span class="dot${label === cur ? " on" : ""}"></span><span class="lbl">${escapeHtml(label)}</span><span class="tag">${r.d.states.length} st</span><button class="x" title="Close model">×</button>`, `run${label === cur && S.view === "d3" ? " on" : ""}`, `d3:${label}`,
+        const el = node(1, `<span class="dot${label === cur ? " on" : ""}"></span><span class="lbl">${escapeHtml(label)}</span>${solverTag(r.d)}<span class="tag">${r.d.states.length} st</span><button class="x" title="Close model">×</button>`, `run${label === cur && S.view === "d3" ? " on" : ""}`, `d3:${label}`,
           () => { showView("d3"); d3Assign(D3S.active, label); renderTree(); });
         el.title = r.d.summary();
         el.querySelector(".x").onclick = (e) => { e.stopPropagation(); closeD3(label); };
@@ -322,7 +344,7 @@
     const curRun = S.comp ? S.comp.run : [...S.runs.keys()][0];
     for (const [label, run] of S.runs) {
       const rk = `run:${label}`;
-      const el = node(1, `${chev(rk)}<span class="dot${label === curRun ? " on" : ""}"></span><span class="lbl">${escapeHtml(label)}</span><span class="tag">${escapeHtml(run.system)}</span><button class="x" title="Close run">×</button>`, "run", rk, toggle(rk));
+      const el = node(1, `${chev(rk)}<span class="dot${label === curRun ? " on" : ""}"></span><span class="lbl">${escapeHtml(label)}</span>${solverTag(run.b)}<span class="tag">${escapeHtml(run.system)}</span><button class="x" title="Close run">×</button>`, "run", rk, toggle(rk));
       el.title = run.b.files.map((f) => f.name).join(", ");
       el.querySelector(".x").onclick = (e) => { e.stopPropagation(); S.runs.delete(label); if (S.comp && S.comp.run === label) S.comp = null; if (S.model.run === label) { S.model.run = null; S.model.data = null; buildPreview(); } renderTree(); renderEntities(); renderInsights(); renderUnits(); };
       if (!S.open.has(rk)) continue;
@@ -1099,7 +1121,18 @@
   const rgbHex = (c) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
 
   function d3groups(files) {
-    const g = new Map();
+    const g = new Map(), dirOf = (f) => { const rel = f.webkitRelativePath || f._rel || ""; return rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : ""; };
+    // Nastran: one run per OP2, with the decks of its folder (the deck named like the OP2, or all of them when
+    // the folder has one OP2), so the mesh can come from the deck
+    const op2s = files.filter((f) => BVOP2.isOP2Name(f.name)), decks = files.filter((f) => BVBDF.isDeckName(f.name));
+    for (const f of op2s) {
+      const dir = dirOf(f), stem = f.name.replace(/\.op2$/i, "").toLowerCase(), same = decks.filter((d) => dirOf(d) === dir);
+      const named = same.filter((d) => d.name.replace(/\.[^.]+$/, "").toLowerCase() === stem);
+      const mine = named.length && op2s.filter((o) => dirOf(o) === dir).length > 1 ? [...named, ...same.filter((d) => /\.(inc|blk|bulk)$/i.test(d.name))] : same;
+      g.set(`${dir}|N|${stem}`, [f.name.replace(/\.op2$/i, ""), [f, ...mine]]);
+    }
+    if (!op2s.length && decks.length && files.every((f) => BVBDF.isDeckName(f.name))) status("A Nastran input deck shows results only with its .op2 – open them together", "err");
+    files = files.filter((f) => !BVOP2.isOP2Name(f.name) && !BVBDF.isDeckName(f.name));
     for (const f of files) {
       const rel = f.webkitRelativePath || f._rel || "", dir = rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : "";
       // one family per folder and file prefix, so job_a.d3plot* and job_b.d3plot* in one folder are two runs
@@ -1115,13 +1148,14 @@
       busy(true, `Reading ${label0} geometry…`, 0.05); status(`Reading ${label0}…`, "busy");
       try {
         const t0 = performance.now();
-        const rad = files.every((f) => BVRad.isAnimName(f.name));
-        const d = await (rad ? BVRad.RadAnim : BVD3.D3plot).open(files, (f) => busy(true, `Indexing ${label0}…`, f));
+        const rad = files.every((f) => BVRad.isAnimName(f.name)), nas = files.some((f) => BVOP2.isOP2Name(f.name));
+        const d = await (nas ? BVOP2.Model : rad ? BVRad.RadAnim : BVD3.D3plot).open(files, (f) => busy(true, `Indexing ${label0}…`, f));
         busy(true, "Building display mesh…", 0.95);
         const mesh = BVD3.buildMesh(d);
         let label = label0, k = 2; while (S.d3.has(label)) label = `${label0} (${k++})`;
         S.d3.set(label, { d, mesh, system: S.settings.defsys }); added.push(label);
-        status(`${rad ? "Radioss" : "d3plot"} ${label}: ${d.summary()} – ${files.length} file(s), opened in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+        const notes = [...(d.warnings || []), ...(d.skipped && d.skipped.length ? [`not read yet: ${d.skipped.join(", ")}`] : [])];
+        status(`${nas ? "Nastran" : rad ? "Radioss" : "d3plot"} ${label}: ${d.summary()} – ${files.length} file(s), opened in ${((performance.now() - t0) / 1000).toFixed(1)} s${notes.length ? ` – ${notes.join("; ")}` : ""}`, notes.length ? "warn" : undefined);
       } catch (e) { status(`${label0}: ${e.message}`, "err"); console.error(e); }
     }
     busy(false);
@@ -1208,7 +1242,8 @@
     vp.label = label; vp.probe = null; vp.items = []; vp.view.probe = null; vp.view.hi = 0;
     vp.view.setModel(r.d, r.mesh); d3ApplyLook(vp.view);
     if (D3S.edges == null) D3S.edges = vp.view.edges;
-    vp.s = Math.max(0, r.d.states.length - 1);
+    // crash runs open at the last state; load cases and modes at the first
+    vp.s = r.d.kind === "nastran" ? 0 : Math.max(0, r.d.states.length - 1);
     if (keepCam) { const other = D3S.vps.find((q) => q !== vp && q.label && q.view.model); vp.view.setCamera(other.view.getCamera(), true); }
     $("#d3-empty").hidden = true;
     d3VpSelects();
@@ -1257,7 +1292,7 @@
       for (const vp of D3S.vps) {
         if (!vp.label || !vp.view) continue;
         const r = S.d3.get(vp.label), d = r.d; if (!r) continue;
-        if (vp !== act) vp.s = D3S.linkTime && d.states.length ? nearestState(d.times, tSI, r.system) : Math.min(vp.s, Math.max(0, d.states.length - 1));
+        if (vp !== act) vp.s = D3S.linkTime && d.states.length && d.kind !== "nastran" && ra.d.kind !== "nastran" ? nearestState(d.times, tSI, r.system) : Math.min(vp.s, Math.max(0, d.states.length - 1));
         const res = d3Res(r), s = vp.s, has = d.states.length > 0;
         const X = has ? await d.coords(s) : d.X0;
         const nodeVals = has && res.loc === "node" ? await d.nodeScalar(s, res.key) : null;
@@ -1289,7 +1324,7 @@
         const tu = d3TU(), t = L.has ? L.r.d.times[L.s] * U.toSI(L.r.system, U.D.time) / tu[1] : 0;
         const lay = L.res.layered && L.res.loc === "elem" && !$("#d3-layer").hidden ? ` (${$("#d3-layer").selectedOptions[0].text.toLowerCase()})` : "";
         v.title = `${L.vp.label}  ·  ${L.res.label}${lay}`;
-        v.sub = L.has ? `t = ${fmtNum(t)} ${tu[0]}   ·   state ${L.s + 1} / ${L.r.d.states.length}${v.mode && auto[i] ? `   ·   min ${d3Fmt(auto[i][0] * v.unit.k)}  max ${d3Fmt(auto[i][1] * v.unit.k)} ${v.unit.label}` : ""}` : "geometry only";
+        v.sub = L.has ? `${L.r.d.stateLabel ? L.r.d.stateLabel(L.s) : `t = ${fmtNum(t)} ${tu[0]}`}   ·   state ${L.s + 1} / ${L.r.d.states.length}${v.mode && auto[i] ? `   ·   min ${d3Fmt(auto[i][0] * v.unit.k)}  max ${d3Fmt(auto[i][1] * v.unit.k)} ${v.unit.label}` : ""}` : "geometry only";
         v.render();
       });
       // the range shown in the dialog/lock is the active view's, in SI
@@ -1301,7 +1336,7 @@
   function d3TimeLabel() {
     const r = d3cur(), vp = d3vp(); if (!r || !vp) { $("#d3-time").textContent = ""; return; }
     const tu = d3TU(), t = r.d.states.length ? r.d.times[vp.s] * U.toSI(r.system, U.D.time) / tu[1] : 0;
-    $("#d3-time").textContent = r.d.states.length ? `t = ${fmtNum(t)} ${tu[0]} · state ${vp.s + 1}/${r.d.states.length}` : "";
+    $("#d3-time").textContent = r.d.states.length ? `${r.d.stateLabel ? r.d.stateLabel(vp.s) : `t = ${fmtNum(t)} ${tu[0]}`} · state ${vp.s + 1}/${r.d.states.length}` : "";
   }
   async function d3ScanAll() {
     // min/max of the current result over all states of all shown models (SI)
@@ -1534,8 +1569,22 @@
 
   // ---- time
   function d3Step(k) { const r = d3cur(); if (!r || !r.d.states.length) return Promise.resolve(); D3S.s = Math.max(0, Math.min(r.d.states.length - 1, k)); return d3Update(); }
+  /** normal modes: play swings the shown mode shape back and forth instead of stepping through the modes */
+  async function d3PlayMode() {
+    D3S.playing = !D3S.playing;
+    $("#d3-play").innerHTML = icon(D3S.playing ? "i-pause" : "i-play");
+    const t0 = performance.now(), period = 1500;
+    while (D3S.playing && S.view === "d3") {
+      const k = Math.sin((2 * Math.PI * (performance.now() - t0)) / period);
+      D3S.vps.forEach((vp) => { if (vp.view && vp.label && S.d3.get(vp.label).d.stateKind === "mode") { vp.view.scale = D3S.scale * k; vp.view.render(); } });
+      await new Promise((res) => requestAnimationFrame(res));
+    }
+    D3S.playing = false; $("#d3-play").innerHTML = icon("i-play");
+    D3S.vps.forEach((vp) => { if (vp.view) { vp.view.scale = D3S.scale; vp.view.render(); } });
+  }
   async function d3Play() {
-    const r = d3cur(); if (!r || r.d.states.length < 2) return;
+    const r = d3cur(); if (r && r.d.stateKind === "mode" && r.d.states.length) return d3PlayMode();
+    if (!r || r.d.states.length < 2) return;
     D3S.playing = !D3S.playing;
     $("#d3-play").innerHTML = icon(D3S.playing ? "i-pause" : "i-play");
     if (D3S.playing && D3S.s >= r.d.states.length - 1) D3S.s = 0;
@@ -1659,7 +1708,7 @@
     const d3lay = (k) => () => { showView("d3"); clk(`[data-d3lay="${k}"]`)(); };
     const plotLay = (k) => () => { if (S.view !== "page") showPage(S.cur); setLayout(k); };
     const M = [
-      ["File", [["Open binout files…", "Ctrl+O", () => act("open-files")], ["Open folder of runs…", "", () => act("open-folder")], ["Import CSV curves…", "", () => act("import-csv")],
+      ["File", [["Open result files…", "Ctrl+O", () => act("open-files")], ["Open folder of runs…", "", () => act("open-folder")], ["Import CSV curves…", "", () => act("import-csv")],
         null, ["Open session…", "", () => act("open-session")], ["Save session", "Ctrl+S", saveSession], null,
         ["Export plot page as PNG", "", () => act("export-png")], ["Export curves as CSV", "Ctrl+E", () => act("export-csv")],
         ["Export report as HTML…", "", () => { showView("report"); generateReport(); }], ["Export report as PowerPoint…", "", () => { showView("report"); generatePPTX(); }]]],
@@ -1727,6 +1776,12 @@
       delete saved.details;
       Object.assign(S.settings, saved); store.set("bv.settings", S.settings); }
     applySettings();
+    $("#solver").innerHTML = Object.entries(SOLVERS).map(([k, v]) => `<option value="${k}">${escapeHtml(v.label)}</option>`).join("");
+    $("#solver").onchange = (e) => {
+      S.settings.solver = e.target.value; const p = solverProfile();
+      if (p.sys && p.sys !== S.settings.defsys) { S.settings.defsys = p.sys; status(`${p.label}: new runs open in ${U.SYSTEMS.find((s) => s.key === p.sys).label} – change under ⚙ Settings`); }
+      saveSettings(); applySolver();
+    };
     $("#defsys").innerHTML = U.SYSTEMS.map((s) => `<option value="${s.key}">${escapeHtml(s.label)}</option>`).join("");
     $("#st-preset").innerHTML = Object.entries(PRESETS).map(([k, v]) => `<option value="${k}">${escapeHtml(v.label)}</option>`).join("");
 
@@ -1741,6 +1796,7 @@
     $("#rb-report").onclick = () => showView("report");
     $("#projchip").onclick = () => showView("report");
     buildMenus();
+    applySolver();
     $("#rb-settings").onclick = () => {
       $$('input[name="st-theme"]').forEach((r) => (r.checked = r.value === S.settings.theme));
       $$("#st-accent button").forEach((b) => b.classList.toggle("on", b.dataset.acc === S.settings.accent));
@@ -1759,9 +1815,12 @@
 
     // files
     // 3D results: LS-DYNA d3plot families and OpenRadioss / OpenCourant animation files (jobA001 …)
-    const isMesh = (n) => BVD3.isD3plotName(n) || BVRad.isAnimName(n);
+    const isMesh = (n) => BVD3.isD3plotName(n) || BVRad.isAnimName(n) || BVOP2.isOP2Name(n);
+    // Nastran input decks ride along with an OP2 (its mesh when the OP2 has none, and part names)
+    const isDeck = (n) => BVBDF.isDeckName(n);
     // other files of a Radioss run that are not read (yet): input decks, listings, restarts, time history
-    const radAux = (n) => /(_\d{4}\.(rad|out)|_\d{4}_\d{4}\.rst|_TITLES|\.vtk|\.csv)$/i.test(n);
+    const radAux = (n) => /(_\d{4}\.(rad|out)|_\d{4}_\d{4}\.rst|_TITLES|\.vtk|\.csv)$/i.test(n) ||
+      /\.(f06|f04|log|err|bug|neu|L1[A-Z]|h5|xdb|out|rst|k|key|txt|md|json|png|jpg|pdf)$/i.test(n) || isDeck(n);
     // Radioss time histories (jobT01, restart continuations jobT02 …), grouped per folder and job
     const thGroups = (list) => {
       const g = new Map();
@@ -1774,14 +1833,14 @@
       return [...g.values()];
     };
     const openAny = (all) => {
-      const d3 = all.filter((x) => isMesh(x.name)), th = all.filter((x) => BVRadTH.isName(x.name)),
+      const d3 = all.filter((x) => isMesh(x.name) || isDeck(x.name)), th = all.filter((x) => BVRadTH.isName(x.name)),
         bin = all.filter((x) => !isMesh(x.name) && !radAux(x.name) && !BVRadTH.isName(x.name));
       if (th.length) openRuns(thGroups(th));
       if (bin.length) openRuns(groupFiles(bin));
       if (d3.length) openD3(d3groups(d3));
     };
     $("#fileinput").onchange = (e) => { const f = [...e.target.files]; e.target.value = ""; openAny(f); };
-    $("#dirinput").onchange = (e) => { const f = [...e.target.files].filter((x) => /^binout\d*$/i.test(x.name) || isMesh(x.name) || BVRadTH.isName(x.name)); e.target.value = ""; if (!f.length) return status("No binout, d3plot or Radioss (A001 …, T01) files in that folder", "err"); openAny(f); };
+    $("#dirinput").onchange = (e) => { const f = [...e.target.files].filter((x) => /^binout\d*$/i.test(x.name) || isMesh(x.name) || isDeck(x.name) || BVRadTH.isName(x.name)); e.target.value = ""; if (!f.length) return status("No binout, d3plot or Radioss (A001 …, T01) files in that folder", "err"); openAny(f); };
     $("#csvinput").onchange = (e) => { importCSV([...e.target.files]); e.target.value = ""; };
     $("#sessinput").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) loadSession(f); };
     document.addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("dropping"); });
@@ -1790,7 +1849,7 @@
       e.preventDefault(); document.body.classList.remove("dropping");
       const files = await droppedFiles(e.dataTransfer);
       const csv = files.filter((f) => /\.csv$/i.test(f.name)), bin = files.filter((f) => /^binout\d*$/i.test(f.name)), ses = files.filter((f) => /bvsession|\.json$/i.test(f.name));
-      const d3 = files.filter((f) => isMesh(f.name)), th = files.filter((f) => BVRadTH.isName(f.name));
+      const d3 = files.filter((f) => isMesh(f.name) || isDeck(f.name)), th = files.filter((f) => BVRadTH.isName(f.name));
       if (th.length) openRuns(thGroups(th));
       if (csv.length) importCSV(csv); if (bin.length) openRuns(groupFiles(bin)); if (ses.length) loadSession(ses[0]); if (d3.length) openD3(d3groups(d3));
       if (!csv.length && !bin.length && !ses.length && !d3.length && !th.length) status("Drop binout, d3plot or Radioss (A001 …, T01) files, a folder containing them, CSV or a session file", "err");

@@ -74,6 +74,45 @@ Each run checks the state count and times, plus random samples of:
 
 It also prints the display-mesh counts.
 
+## Nastran tests
+
+The Nastran readers (`web/op2.js`, `web/bdf.js`) are checked against [pyNastran](https://github.com/SteveDoyle2/pyNastran)
+on twelve cases in `tests/nastran/`:
+- MSC and NX examples from pyNastran (BSD licence; `pynastran_models/LICENSE.md`);
+- an OptiStruct example from pyNastran, stored gzipped;
+- a test model written for BinView (`make_deck.py`, MIT) and run with [MYSTRAN](https://github.com/MYSTRANsolver/MYSTRAN)
+  (MIT), an open-source Nastran-compatible solver, whose OP2 files carry no geometry, so the mesh comes from the deck.
+
+```
+python -m venv pnv && pnv/bin/pip install "numpy<2" pyNastran
+tests/nastran/run_checks.sh pnv/bin/python
+```
+
+For every case and state it compares:
+- node positions in the basic system;
+- element types and properties;
+- displacements and rotations in the basic system;
+- stress components of shells (both fibres) and solids (centre);
+- recomputed von Mises and principal stresses against the values written;
+- 1D axial and combined stresses, strains and frequencies.
+
+Stored values must agree to 1e-5 relative. Recomputed ones must agree to 5e-5, because they are derived from
+single-precision components.
+
+**Reference for local output systems.** Where displacements are written in a local output system (CD), the reference
+is a second run of the same model with all output in the basic system. That gives an independent check of the
+coordinate transforms. On one NX example, pyNastran's own transform of a radial system disagrees with that run, while
+BinView matches it.
+
+**Mode-shape signs.** A mode shape's sign is arbitrary, so the comparison aligns each mode's sign first.
+
+**Regenerating the MYSTRAN files.** Build MYSTRAN, then:
+
+```
+python tests/nastran/make_deck.py run && cd run
+for d in binview_static binview_static_basic binview_modes binview_modes_basic; do mystran $d.bdf; done
+```
+
 ## Radioss tests
 
 The OpenRadioss / OpenCourant readers are checked against OpenCourant's own converters: `anim_to_vtk` for the
@@ -116,7 +155,7 @@ BINOUT_SAMPLE=../sample/LS-DYNA-sample/binout QT_QPA_PLATFORM=offscreen python -
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every push and pull request:
-1. **web:** rebuild, check that the committed build is current, then the binout, d3plot and Radioss tests.
+1. **web:** rebuild, check that the committed build is current, then the binout, d3plot, Radioss and Nastran tests.
 2. **python:** the Python version's tests with an offscreen Qt platform.
 
 ## Manual browser checks

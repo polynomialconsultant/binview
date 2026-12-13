@@ -22,7 +22,7 @@ Both routes open in the **D3plot** tab, so everything described in the [d3plot v
 
 ## Opening
 
-Select the animation files with **File → Open binout files…**, open the run folder with **File → Open folder of runs…**,
+Select the animation files with **File → Open result files…**, open the run folder with **File → Open folder of runs…**,
 or drop them on the window.
 
 - Files ending in `A` and three or more digits are read as animation files. Each one holds one output state.
@@ -70,7 +70,7 @@ d3plot family. The converted run leaves out the rigid walls and sections. In the
 
 ## Time history (T01)
 
-Open `jobT01` with **File → Open binout files…**, or open the run folder. The run appears in the **Project Explorer**
+Open `jobT01` with **File → Open result files…**, or open the run folder. The run appears in the **Project Explorer**
 like a binout run, and the plotting, units, filters, math, crash metrics, reports and model checks all work on it.
 Restart continuations (`jobT02` …) opened with it are appended in time.
 

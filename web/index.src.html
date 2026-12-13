@@ -69,6 +69,9 @@ header.ribbon { display: flex; align-items: stretch; gap: 4px; padding: 0 12px; 
 .ribbon .spacer { flex: 1; }
 #projchip { align-self: center; display: flex; align-items: center; gap: 8px; height: 38px; padding: 4px 12px; border: 1px dashed var(--line2); border-radius: 8px; background: none; cursor: pointer; max-width: 320px; font-weight: 600; }
 #projchip:hover { border-color: var(--acc); }
+.stag { flex: none; font-size: 9.5px; font-weight: 600; letter-spacing: .03em; color: var(--mute); border: 1px solid var(--line2); border-radius: 3px; padding: 0 3px; margin-right: 4px; line-height: 14px; }
+.solverpick { align-self: center; display: flex; align-items: center; gap: 6px; margin-right: 10px; font-size: 12px; color: var(--mute); }
+.solverpick select { width: auto; max-width: 200px; height: 26px; padding: 0 6px; font-size: 12px; color: var(--fg); background: var(--panel); border: 1px solid var(--line2); border-radius: 4px; }
 #projchip img { height: 26px; max-width: 80px; object-fit: contain; background: #fff; border-radius: 4px; padding: 1px 3px; }
 #projchip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ready { align-self: center; width: 220px; margin-left: 12px; }
@@ -440,6 +443,7 @@ label.chk { display: flex; gap: 6px; align-items: center; color: var(--fg2); }
 footer.statusbar { display: flex; align-items: center; gap: 12px; padding: 0 12px; background: var(--chrome); border-top: 1px solid var(--line); color: var(--fg2); font-size: 12px; white-space: nowrap; overflow: hidden; }
 footer .sep { width: 1px; height: 14px; background: var(--line2); }
 #status.err { color: var(--bad); font-weight: 600; }
+#status.warn { color: var(--warn-fg, #a15c00); font-weight: 600; }
 #readout { color: var(--mute); overflow: hidden; text-overflow: ellipsis; flex: 1; font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; }
 #readout b { color: var(--fg); }
 footer .memdot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
@@ -764,16 +768,17 @@ table.stab .cdot { width: 8px; height: 8px; margin-right: 5px; }
   <div class="mbrand"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="3" fill="var(--acc)"/><path d="M5.5 16.5 9.5 11l3 3 3-6.5 3.5 5" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>BinView</div>
   <div id="menus"></div>
   <span class="spacer"></span>
+  <label class="solverpick" title="Solver profile: sets the wording, the file filter and the default model units. Files are always recognised by their content, whatever is selected."><span>Solver</span><select id="solver"></select></label>
   <button id="projchip" title="Project title and author for reports"></button>
 </nav>
 
 <header class="ribbon">
   <div class="rbgrp">
     <div class="split">
-      <button class="rb main" id="rb-open" title="Open binout files of one run"><svg class="i"><use href="#i-open"/></svg>Open</button>
+      <button class="rb main" id="rb-open" title="Open the result files of one run"><svg class="i"><use href="#i-open"/></svg>Open</button>
       <button class="rb caret" id="rb-open-caret" title="More ways to open"><svg class="i"><use href="#i-chev"/></svg></button>
       <div class="menu" id="m-open" hidden>
-        <button data-act="open-files"><svg class="i"><use href="#i-open"/></svg>Binout files…<small>Ctrl+O</small></button>
+        <button data-act="open-files"><svg class="i"><use href="#i-open"/></svg>Result files…<small>Ctrl+O</small></button>
         <button data-act="open-folder"><svg class="i"><use href="#i-folder"/></svg>Folder of runs…</button>
         <button data-act="import-csv"><svg class="i"><use href="#i-curves"/></svg>Import CSV curves…</button>
         <button data-act="open-session"><svg class="i"><use href="#i-save"/></svg>Open session…</button>
@@ -892,7 +897,7 @@ table.stab .cdot { width: 8px; height: 8px; margin-right: 5px; }
         </div>
         <div id="plotarea"><div id="plots">
           <div id="empty">
-            <div class="drop"><div class="big">Drop binout, d3plot or Radioss animation files, or a folder of runs, here</div><div>or use <b>File → Open binout files…</b>. Files never leave this computer.</div></div>
+            <div class="drop"><div class="big" id="drop-hint">Drop result files, or a folder of runs, here</div><div>or use <b>File → Open result files…</b>. Files never leave this computer.</div></div>
             <div>Click a curve to pin a data tip · drag = zoom · <kbd>Shift</kbd>+drag = pan · wheel = zoom · double-click = fit · double-click an axis to set its range</div>
           </div>
         </div></div>
@@ -951,7 +956,7 @@ table.stab .cdot { width: 8px; height: 8px; margin-right: 5px; }
               <div class="muted" id="d3-navhint"></div>
             </div>
           </div>
-          <div id="d3-grid" class="l1"><div id="d3-empty"><div class="big">Open 3D results</div><div>Select an LS-DYNA <b>d3plot, d3plot01 …</b> family or OpenRadioss / OpenCourant animation files <b>jobA001, jobA002 …</b> with <b>File → Open binout files…</b> (or <b>Open folder of runs…</b>), or drop them here.<br>Open several runs to compare them side by side.<br>Files are read in place and never leave this computer.</div></div></div>
+          <div id="d3-grid" class="l1"><div id="d3-empty"><div class="big">Open 3D results</div><div>Select an LS-DYNA <b>d3plot, d3plot01 …</b> family or OpenRadioss / OpenCourant animation files <b>jobA001, jobA002 …</b> with <b>File → Open result files…</b> (or <b>Open folder of runs…</b>), or drop them here.<br>Open several runs to compare them side by side.<br>Files are read in place and never leave this computer.</div></div></div>
           <div class="d3panel" id="d3-panel">
             <div class="d3ptabs"><button class="on" data-pt="parts">Parts <span class="muted" id="d3-pcount"></span></button><button data-pt="meas">Measure <span class="muted" id="d3-mcount"></span></button><button data-pt="probe">Probe</button></div>
             <div class="d3pbody" id="d3-pt-parts">
@@ -1195,10 +1200,10 @@ table.stab .cdot { width: 8px; height: 8px; margin-right: 5px; }
 
 <dialog id="aboutdlg">
   <h2>BinView v2.2</h2>
-  <p class="muted" style="margin-top:0">LS-DYNA post-processor for binout and d3plot, plus OpenRadioss / OpenCourant animation and time-history files · one HTML file, works offline, files never leave this computer.</p>
+  <p class="muted" style="margin-top:0">LS-DYNA post-processor for binout and d3plot, plus OpenRadioss / OpenCourant and Nastran / OptiStruct OP2 results · one HTML file, works offline, files never leave this computer.</p>
   <ul>
     <li><b>Menus:</b> every command is in the menu bar (File, Edit, View, Plot, Model, Report, Tools, Window, Help). The toolbar shows the tools of the current tab; hover a button for its name.</li>
-    <li><b>Open:</b> <i>File → Open binout files…</i> for a run's binout, a d3plot family, or Radioss animation files (<code>jobA001</code> …) and time histories (<code>jobT01</code>), <i>File → Open folder of runs…</i> for several runs (each sub-folder is a run), or drop files on the window. Set each run's model unit system under <i>Tools → Units</i>.</li>
+    <li><b>Open:</b> <i>File → Open result files…</i> for a run's binout, a d3plot family, or Radioss animation files (<code>jobA001</code> …) and time histories (<code>jobT01</code>), or a Nastran <code>.op2</code> with its input deck, <i>File → Open folder of runs…</i> for several runs (each sub-folder is a run), or drop files on the window. Set each run's model unit system under <i>Tools → Units</i>.</li>
     <li><b>Project Explorer:</b> run → database → variable. Pick entities in the <b>Entity Browser</b>, then <i>Add curve</i> (or double-click).</li>
     <li><b>Plot:</b> click a curve to pin a data tip · drag = zoom · <kbd>Shift</kbd>+drag = pan · wheel = zoom · double-click = fit · double-click an axis to set its range · drag the legend.</li>
     <li><b>Two y axes</b> happen automatically for different quantities; <b>L/R</b> switches. Cross-plot then Integrate gives energy vs displacement.</li>
@@ -1222,6 +1227,8 @@ table.stab .cdot { width: 8px; height: 8px; margin-right: 5px; }
 <script>/*@D3PLOT@*/</script>
 <script>/*@RADANIM@*/</script>
 <script>/*@RADTH@*/</script>
+<script>/*@BDF@*/</script>
+<script>/*@OP2@*/</script>
 <script>/*@D3VIEW@*/</script>
 <script>/*@APP@*/</script>
 </body>
