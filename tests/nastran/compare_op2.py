@@ -7,6 +7,10 @@ if len(sys.argv) > 3:
     alt = json.load(open(sys.argv[3])); assert len(alt["states"]) == len(ref["states"])
     for a, r in zip(alt["states"], ref["states"]): r["disp"] = a["disp"]
 bad, worst = [], {}
+# element results are collected per quantity and compared relative to the largest magnitude of that quantity,
+# like the nodal fields (a value near zero would otherwise turn float rounding into a large relative error)
+pairs = {}
+def put_pair(name, a, b): pp = pairs.setdefault(name, ([], [])); pp[0].append(a); pp[1].append(b)
 def rel(name, a, b):
     a, b = np.asarray(a, float), np.asarray(b, float)
     if not a.size: return
@@ -31,7 +35,11 @@ for s, (r, o) in enumerate(zip(ref["states"], our["states"])):
     ii = [nidx[n] for n in ids]
     if o.get("mode") is not None and np.sum(t[ii] * R[:, :3]) < 0: R = -R   # a mode shape's sign is arbitrary
     rel("displacement (basic)", t[ii], R[:, :3]); rel("rotation (basic)", rr[ii], R[:, 3:])
-eord = {eid: i for i, eid in enumerate(our["order"])}
+# element ID → render index; plot and rigid elements carry no results and may share IDs with real elements
+NORES = {"PLOTEL", "RBE2", "RBE3", "RBAR", "RROD", "RJOINT"}
+eord = {}
+for i, (eid, t) in enumerate(zip(our["order"], our.get("otypes", [""] * len(our["order"])))):
+    if t not in NORES and eid not in eord: eord[eid] = i
 skeys = [r.get("skey", f"{r['subcase']}:{r['itime']}") for r in ref["states"]]
 for it, els in ref["stress"].items():
     if it not in skeys: bad.append(f"stress state {it} has no matching state"); continue
@@ -42,16 +50,17 @@ for it, els in ref["stress"].items():
         for k, v in vals.items():
             if k.startswith("vmw"):
                 ours = o["vm_" + (k.split("_")[1] if "_" in k else "bot")][g]
-                rel("von Mises vs value written", [ours], [v]); continue
+                put_pair("von Mises vs value written", ours, v); continue
             if k.startswith("st:"):
                 ours = o.get(k, [None] * (g + 1))[g]
                 if ours is None: bad.append(f"state {it} element {eid}: no {k}"); continue
-                rel({"st:exx": "strain XX", "st:eyy": "strain YY", "st:exy": "strain XY", "st:evm": "von Mises strain"}[k.rsplit("_", 1)[0]], [ours], [v]); continue
+                put_pair({"st:exx": "strain XX", "st:eyy": "strain YY", "st:exy": "strain XY", "st:evm": "von Mises strain"}[k.rsplit("_", 1)[0]], ours, v); continue
             key = k if "_" in k else k + "_bot"
             if key in ("bax_bot", "bmax_bot"): key = "ex:" + k + "_max"
             ours = o[key][g] if key in o else None
             if ours is None: bad.append(f"state {it} element {eid}: no {k}"); continue
-            rel({"sx": "stress XX", "sy": "stress YY", "sz": "stress ZZ", "sxy": "stress XY", "s1": "max principal", "s3": "min principal", "bax": "1D axial stress", "bmax": "1D max combined"}[k.split("_")[0]], [ours], [v])
+            put_pair({"sx": "stress XX", "sy": "stress YY", "sz": "stress ZZ", "sxy": "stress XY", "s1": "max principal", "s3": "min principal", "bax": "1D axial stress", "bmax": "1D max combined"}[k.split("_")[0]], ours, v)
+for name, (a, b) in pairs.items(): rel(name, a, b)
 if ref["freq"]: rel("frequencies (Hz)", our["freq"], ref["freq"])
 print(our["summary"])
 print(f"  {len(ref['elems']) - skipped_scalar} elements with types and properties matched" + (f"; {skipped_scalar} on scalar points (not drawn)" if skipped_scalar else ""))

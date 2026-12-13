@@ -15,6 +15,13 @@
 - **Solver profile:** a Solver list at the top right (Auto, LS-DYNA, OpenRadioss / OpenCourant, Nastran / OptiStruct)
   sets the open hints, the file filter and the default units. Each run in the Project Explorer shows a solver tag.
   "File → Open binout files…" is now "Open result files…".
+- Checked further against eight real OP2 files (up to 33 MB and 43,000 elements, NX 4.1 to current) and the University of
+  Bristol wing model decks. That work added:
+  - skipping of matrix tables (MEFF, INTMOD …);
+  - PLOTEL and RJOINT;
+  - part names from Patran region comments;
+  - a rule that only files in the deck's INCLUDE tree are read;
+  - a 2,000-row cap on the parts list for models with one property per element.
 - The 3D view shows a state label from the reader where it has one (load case or mode), and opens Nastran results
   at the first state.
 - Notes from the readers (INCLUDE files not opened, result types not read) are shown in the status bar.

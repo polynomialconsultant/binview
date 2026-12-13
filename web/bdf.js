@@ -86,8 +86,10 @@ const BVBDF = (() => {
     const out = { grids: new Map(), defs: { cord2: [], cord1: [] }, elems: [], props: new Map(), rigid: [], partNames: new Map(), mainName: main.name, missing: [] };
     let grdset = { cp: 0, cd: 0 };
     const seen = new Set();
+    let pendingName = null;                              // Patran: "$ Elements and Element Properties for region : name"
     const onComment = (c) => {
       let m;
+      if ((m = /^\$\s*Elements and Element Properties for region\s*:\s*(.+?)\s*$/i.exec(c))) { pendingName = m[1]; return; }
       if ((m = /^\$HMNAME\s+(?:PROP|PROPERTY|COMP)\S*\s+(\d+)\s*"([^"]*)"/i.exec(c))) { if (/PROP/i.test(c)) out.partNames.set(+m[1], m[2].trim()); }
       else if ((m = /^\$ANSA_NAME_COMMENT;(\d+);(P\w+);([^;]*)/i.exec(c))) out.partNames.set(+m[1], m[3].trim());
       else if ((m = /^\$\s*Femap\s+(?:with NX Nastran\s+)?Property\s+(\d+)\s*:\s*(.+)$/i.exec(c))) out.partNames.set(+m[1], m[2].trim());
@@ -135,15 +137,26 @@ const BVBDF = (() => {
             const g = int(t); if (g > 0) ind.push(g);
           }
           out.rigid.push({ eid, type: "RBE3", pairs: ind.map((g) => [ref, g]) });
+        } else if (n === "PLOTEL") {
+          const nodes = [int(F[1]), int(F[2])];
+          if (nodes.every((x) => Number.isFinite(x) && x > 0)) out.elems.push({ eid: int(F[0]), pid: 0, type: n, fam: "beam", nodes });
+        } else if (n === "RJOINT") {
+          out.rigid.push({ eid: int(F[0]), type: n, pairs: [[int(F[1]), int(F[2])]] });
         } else if (n === "RBAR" || n === "RROD") {
           out.rigid.push({ eid: int(F[0]), type: n, pairs: [[int(F[1]), int(F[2])]] });
         } else if (PROPS.has(n)) {
           const pid = int(F[0]); if (Number.isFinite(pid)) out.props.set(pid, n === "PSHELL" ? { type: n, t: num(F[2]) } : { type: n });
+          if (pendingName && Number.isFinite(pid) && !out.partNames.has(pid)) out.partNames.set(pid, pendingName);
+          pendingName = null;
         }
       }
     };
     visit(main);
-    for (const f of files) if (!seen.has(f) && !included.has(f.name.toLowerCase())) visit(f);   // other bulk files opened together
+    // files opened together but not included: read them only when the deck has no INCLUDE tree (a model split into
+    // files by hand); otherwise they are alternatives the deck leaves out (a commented-out INCLUDE), and are skipped
+    const unused = files.filter((f) => !seen.has(f));
+    if (!/^\s*INCLUDE\b/im.test(texts.get(main))) for (const f of unused) if (!included.has(f.name.toLowerCase())) visit(f);
+    else out.unused = unused.map((f) => f.name);
     return out;
   }
 

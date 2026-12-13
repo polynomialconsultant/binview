@@ -22,6 +22,10 @@ Select the `.op2` together with its input deck (`.bdf`, `.dat`, `.nas`, `.fem`, 
   every deck in it does.
 - **Other files are skipped:** a folder may also hold `.f06`, `.f04`, `.log` and other solver files; BinView ignores them.
 - **INCLUDE files:** they are matched by file name. If one wasn't opened, the status bar names it.
+- **Files the deck doesn't include:** when the deck has INCLUDE statements, only the files it includes are read. A file
+  opened with it but not included, for example one behind a commented-out INCLUDE, is left out. A deck without any
+  INCLUDE reads every deck file opened with it, as one model split into several files.
+- **Tables BinView doesn't use** (matrices such as MEFF or KAA, and tables in other layouts) are skipped.
 
 ## What is shown
 
@@ -30,13 +34,18 @@ Select the `.op2` together with its input deck (`.bdf`, `.dat`, `.nas`, `.fem`, 
 | CQUAD4, CQUAD8, CQUADR, CTRIA3, CTRIA6, CTRIAR, CSHEAR | shells (corner nodes) |
 | CHEXA, CPENTA, CTETRA, CPYRAM | solids (corner nodes) |
 | CBAR, CBEAM, CROD, CONROD, CTUBE, CBUSH, CBUSH1D, CELAS1/2, CDAMP1/2, CVISC, CGAP | 1D elements |
-| RBE2, RBE3, RBAR, RROD | spider lines, one part per rigid-element type |
+| RBE2, RBE3, RBAR, RROD, RJOINT | spider lines, one part per rigid-element type |
+| PLOTEL | lines, as a part of their own |
 | Elements on scalar points (SPOINT), CONM2 | not drawn (they have no position) |
 
 **Parts** are properties (PID). They are titled by the pre-processor's name when the deck has one:
 - HyperMesh `$HMNAME PROP`;
 - ANSA `$ANSA_NAME_COMMENT`;
-- Femap `$ Femap Property`.
+- Femap `$ Femap Property`;
+- Patran `$ Elements and Element Properties for region : name`.
+
+Some models give every element its own property. The parts panel then lists the first 2,000 parts and says how
+many there are. Type in its filter to find others; hide, show and ghost apply to every matching part.
 
 Without a name, the title is the property type and ID, plus the thickness for shells, for example `PSHELL 4 · t 2`.
 
@@ -97,6 +106,22 @@ the basic system. Using an independent solver run avoids relying on any reader's
 BinView reproduces that run exactly.
 
 CI runs all twelve cases at every push; see [testing](testing.md#nastran-tests).
+
+### Further models checked
+
+These public models were also checked against pyNastran. They are not stored in the repository because of their
+licences:
+
+| Model | What it has | Result |
+|---|---|---|
+| Eight OP2 files from the EethalView repository, 8 KB – 33 MB | up to 33,356 grids and 42,936 elements; shells, solids, bars, beams, springs and rigid elements; statics, two-subcase statics and 10 normal modes; NX 4.1 and newer; up to 13 coordinate systems | all positions, element types, properties, stresses, strains and frequencies match. Each opens in under a second |
+| University of Bristol wind-tunnel wing with folding tip (GPL-3, decks only) | CBEAM with PBEAML sections, large-field cards, three CORD2R systems, RBE2, RBE3, RJOINT, PLOTEL, INCLUDE files, Patran names | the mesh read from the deck matches for all four solution decks |
+
+In two of the EethalView files, some displacements are written in cylindrical or spherical output systems. There
+BinView and pyNastran disagree, and no basic-output run exists to settle it. The mesh decides instead: a node must
+move like its neighbours. BinView's displacements for those nodes are within about 3 % of their neighbours' mean, the
+normal variation across the shape; pyNastran's are 42–57 % away. This agrees with the NX radial example, where an
+independent solver run confirmed BinView.
 
 ## Not read yet
 

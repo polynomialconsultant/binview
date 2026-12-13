@@ -79,28 +79,45 @@ const BVOP2 = (() => {
     if (m === 3) {                                       // file header: date, "NASTRAN FORT TAPE ID CODE"
       const d = await record(true); date = d.data; await marker(); label = text((await record(true)).data).trim(); m = await marker();
     }
+    // the start of the next table: [0] [2] [name] [-1] (frames are always consistent, so this can be scanned for)
+    const isTableStart = async (p) => {
+      if (await markerAt(p) !== 0) return false;
+      const p2 = p + 8 + W; if (p2 + 4 > sc.size || await markerAt(p2) !== 2) return false;
+      const p3 = p2 + 8 + W, L = await sc.i32(p3); if (L !== 2 * W) return false;
+      const p4 = p3 + 8 + L; return p4 + 4 <= sc.size && (await markerAt(p4)) === -1;
+    };
+    const skipped = [];
     while (m === 2 || m === 4) {
       const nm = await record(true);
       let name = W === 8 ? text(nm.data.filter((_, i) => (i & 7) < 4)) : text(nm.data);
       name = name.trim();
       await marker(-1);
       const recs = [], keepAll = KEEP.test(name);
-      let c = await marker();
-      while (c !== 0) {
-        const keep = keepAll || recs.length < 2 || recs.length % 2 === 0;   // trailer, header and idents are small
-        recs.push(await logical(keep));
-        const neg = await marker();
-        if (neg >= 0) throw new Error(`${file.name}: unexpected OP2 structure in table ${name}`);
-        await marker(1); await marker(0);
-        c = await marker();
+      try {
+        let c = await marker();
+        while (c !== 0) {
+          const keep = keepAll || recs.length < 2 || recs.length % 2 === 0;   // trailer, header and idents are small
+          recs.push(await logical(keep));
+          const neg = await marker();
+          if (neg >= 0) throw new Error("structure");
+          await marker(1); await marker(0);
+          c = await marker();
+        }
+        tables.push({ name, recs });
+      } catch (e) {
+        // a table with another layout (matrices such as MEFF, KAA, or unknown tables): skip to the next table
+        skipped.push(name);
+        while (pos + 4 <= sc.size && !(await isTableStart(pos))) { const L = await sc.i32(pos); if (L < 0) break; pos += 8 + L; }
+        if (pos + 4 > sc.size) break;
+        pos += 8 + W;                                     // the end-of-table 0
+        m = await marker(); continue;
       }
-      tables.push({ name, recs });
       onProgress(pos / sc.size);
       if (pos + 4 > sc.size) break;
       m = await markerAt(pos); if (m === null) break; pos += 8 + W;
       if (m === 0) { if (pos + 4 > sc.size) break; m = await markerAt(pos); if (m === null) break; pos += 8 + W; }
     }
-    return { tables, W, le: sc.le, label, version: tables.length && !tables[0].recs.length && !/^X+$/.test(tables[0].name) ? tables[0].name : "" };
+    return { tables, skippedTables: skipped, W, le: sc.le, label, version: tables.length && !tables[0].recs.length && !/^X+$/.test(tables[0].name) ? tables[0].name : "" };
   }
 
   /** typed views on a record's bytes */
@@ -202,7 +219,7 @@ const BVOP2 = (() => {
     "3701,37,49": ["CTUBE", "beam", [4], 2], "1601,16,47": ["CONROD", "beam", [8], 2, 1, -1], "601,6,73": ["CELAS1", "beam", [6], 2],
     "701,7,74": ["CELAS2", "beam", [8], 2, 2, -1], "2608,26,60": ["CBUSH", "beam", [14], 2],
     "201,2,69": ["CDAMP1", "beam", [6], 2], "301,3,70": ["CDAMP2", "beam", [6], 2, 2, -1], "3901,39,50": ["CVISC", "beam", [4], 2],
-    "1908,19,104": ["CGAP", "beam", [9], 2], "5608,56,218": ["CBUSH1D", "beam", [8], 2],
+    "1908,19,104": ["CGAP", "beam", [9], 2], "5608,56,218": ["CBUSH1D", "beam", [8], 2], "5201,52,11": ["PLOTEL", "beam", [3], 2, 1, -1],
   };
   const PCARDS = { "2302,23,283": "PSHELL", "2706,27,287": "PCOMP", "2402,24,281": "PSOLID", "52,20,181": "PBAR", "5402,54,262": "PBEAM",
     "902,9,29": "PROD", "1602,16,30": "PTUBE", "1302,13,34": "PELAS", "1402,14,37": "PBUSH", "1002,10,42": "PSHEAR", "15006,150,604": "PCOMPG", "9102,91,52": "PBARL", "9202,92,53": "PBEAML" };
@@ -364,7 +381,12 @@ const BVOP2 = (() => {
       // element ID → render index
       this.eidx = new Map();
       let b = 0;
-      for (const fam of [this.solids, this.tshells, this.shells, this.beams]) { fam.ids.forEach((id, i) => { if (!this.eidx.has(id)) this.eidx.set(id, b + i); }); b += fam.ids.length; }
+      // plot and rigid elements carry no results and have their own ID ranges (a PLOTEL may share a CBAR's ID)
+      const noResults = new Set(["PLOTEL", "RBE2", "RBE3", "RBAR", "RROD", "RJOINT"]);
+      for (const fam of [this.solids, this.tshells, this.shells, this.beams]) {
+        fam.ids.forEach((id, i) => { if (!this.eidx.has(id) && !(fam.types && noResults.has(fam.types[i]))) this.eidx.set(id, b + i); });
+        b += fam.ids.length;
+      }
       this.h = { iu: true }; this.f = { layers: 2, ndim: 3 };
     }
 

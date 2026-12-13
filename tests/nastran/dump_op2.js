@@ -18,7 +18,7 @@ class F { constructor(p) { this.p = p; this.name = path.basename(p); this.size =
     for (const k of keys) for (const lay of k.startsWith("ex:") ? ["max"] : ["bot", "top"]) rec.elem[`${k}_${lay}`] = Array.from(await m.elemScalar(s, k, lay), (v) => (Number.isNaN(v) ? null : v));
     o.states.push(rec); o.labels.push(m.stateLabel(s));
   }
-  o.order = []; for (const F2 of m.fams()) for (let e = 0; e < F2.count; e++) o.order.push(F2.fam.ids[e]);
+  o.order = []; o.otypes = []; for (const F2 of m.fams()) for (let e = 0; e < F2.count; e++) { o.order.push(F2.fam.ids[e]); o.otypes.push(F2.fam.types ? F2.fam.types[e] : F2.name); }
   o.summary = m.summary();
   fs.writeFileSync(out, JSON.stringify(o));
 })().catch((e) => { console.error(e); process.exit(1); });

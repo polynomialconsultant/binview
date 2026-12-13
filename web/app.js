@@ -1373,12 +1373,15 @@
     const f = partFilter($("#d3-pfilter").value), key = D3S.psort;
     const P = r.d.parts.filter(f).sort((x, y) => (key === "name" ? x.title.localeCompare(y.title) : key === "n" ? y.nElem - x.nElem : x.id - y.id));
     D3S.pshown = P.map((p) => p.index);
-    $("#d3-parts").innerHTML = P.map((p) => {
+    // very large part lists (one property per element is common in some Nastran models): list the first rows only;
+    // the filter, hide/show and select actions still apply to every matching part
+    const CAP = 2000, shown = P.length > CAP ? P.slice(0, CAP) : P;
+    $("#d3-parts").innerHTML = shown.map((p) => {
       const vis = v.partVis[p.index], gh = v.partOpacity(p.index) < 0.995;
       return `<div class="d3p${D3S.psel.has(p.index) ? " sel" : ""}${vis ? "" : " off"}" data-pi="${p.index}" title="Part ${p.id}${p.title ? ` – ${escapeHtml(p.title)}` : ""}: ${p.nElem} elements${p.matType === 20 ? " (rigid)" : ""}">
         <button class="eye${gh ? " ghost" : ""}" data-eye title="${vis ? (gh ? "Transparent – click to hide" : "Shown – click to hide") : "Hidden – click to show"}">${icon(vis ? (gh ? "i-ghost" : "i-eye") : "i-eyeoff")}</button>
         <input type="color" value="${rgbHex(v.partRGB(p.index))}" title="Part colour"><span>${p.id}</span><span>${escapeHtml(p.title)}</span><small>${p.nElem.toLocaleString()}</small></div>`;
-    }).join("");
+    }).join("") + (P.length > CAP ? `<div class="d3pmore">Showing ${CAP.toLocaleString()} of ${P.length.toLocaleString()} parts – type in the filter to find others. Hide, show and ghost apply to all ${P.length.toLocaleString()}.</div>` : "");
     renderD3PartsCount();
   }
   function renderD3PartsCount() { const r = d3cur(), v = d3vp() && d3vp().view; if (r && v && v.model) $("#d3-pcount").textContent = `${r.d.parts.filter((p) => v.partVis[p.index]).length}/${r.d.parts.length}`; }
