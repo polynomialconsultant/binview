@@ -1,32 +1,18 @@
 # Changelog
 
-## Unreleased
+## 2.3.0 – OpenRadioss / OpenCourant and Nastran / OptiStruct (Dec 2026)
 
-- **Nastran / OptiStruct OP2 results** (`web/op2.js`) open in the 3D view. Supported writers are MSC Nastran,
-  NX / Simcenter Nastran, OptiStruct and MYSTRAN. What is read:
-  - the mesh from the OP2, or from the input deck opened with it (`web/bdf.js`: small, large and free field, INCLUDE
-    files, part names from HyperMesh, ANSA and Femap comments);
-  - static load cases and normal modes, with frequencies;
-  - displacements transformed from local output systems to basic;
-  - shell (both fibres) and solid stresses, bar, beam, rod and spring stresses, strains and constraint forces.
+BinView now reads results from three solver families, all in the same single HTML file.
 
-  Play animates mode shapes. Checked against pyNastran on twelve cases (MSC, NX, OptiStruct and MYSTRAN-generated
-  models), which CI runs.
-- **Solver profile:** a Solver list at the top right (Auto, LS-DYNA, OpenRadioss / OpenCourant, Nastran / OptiStruct)
-  sets the open hints, the file filter and the default units. Each run in the Project Explorer shows a solver tag.
-  "File → Open binout files…" is now "Open result files…".
-- Checked further against eight real OP2 files (up to 33 MB and 43,000 elements, NX 4.1 to current) and the University of
-  Bristol wing model decks. That work added:
-  - skipping of matrix tables (MEFF, INTMOD …);
-  - PLOTEL and RJOINT;
-  - part names from Patran region comments;
-  - a rule that only files in the deck's INCLUDE tree are read;
-  - a 2,000-row cap on the parts list for models with one property per element.
-- The 3D view shows a state label from the reader where it has one (load case or mode), and opens Nastran results
-  at the first state.
-- Notes from the readers (INCLUDE files not opened, result types not read) are shown in the status bar.
-- **OpenRadioss / OpenCourant time histories** (`jobT01`, with restart continuations `jobT02` …) open as runs in the
-  Project Explorer and plot like a binout. The reader is `web/radth.js`. It provides:
+### OpenRadioss / OpenCourant
+- **Animation files** (`jobA001`, `jobA002` …) open natively in the 3D view, with no conversion. The reader is
+  `web/radanim.js`. It reads:
+  - shells, solids and 1D elements (springs, spot welds, beams), parts and user IDs;
+  - rigid walls and sections, drawn as geometry;
+  - element deletion;
+  - stresses by layer, plastic strain, thickness, velocity and any other written vector or scalar.
+- **Time histories** (`jobT01`, with restart continuations `jobT02` …) open as runs in the Project Explorer and plot
+  like a binout. The reader is `web/radth.js`. It provides:
   - global energies, plus total energy and an energy ratio that follows the Radioss energy balance;
   - part and subset variables with titles;
   - nodes, accelerometers, contacts, rigid walls, sections, rigid bodies, joints and elements;
@@ -34,19 +20,42 @@
   - forces stored as impulses converted back to forces;
   - the existing model checks (energy ratio, hourglass, contact energy, time step, added mass, energy absorbers, peak
     contact and rigid-wall force).
-  It is checked column by column against OpenCourant's `th_to_csv` on the Bumper Beam example and on the test model,
-  which CI runs.
-- **OpenRadioss / OpenCourant animation files** (`jobA001`, `jobA002` …) open natively in the 3D view, with no
-  conversion. The reader (`web/radanim.js`) is written from the file layout. It reads:
-  - shells, solids and 1D elements (springs, spot welds, beams), parts and user IDs;
-  - rigid walls and sections, drawn as geometry;
-  - element deletion;
-  - stresses by layer, plastic strain, thickness, velocity and any other written vector or scalar.
-  It is checked state by state against OpenCourant's `anim_to_vtk` on the Bumper Beam example and on a new test
-  model in `tests/radioss/`, which CI now runs.
-- Opening a run folder skips the other Radioss files (`.rad`, `.out`, `.rst`) instead of offering them to the binout reader.
+- **d3plots converted with Vortex-Radioss** open too. More generally, prefixed d3plot families now open
+  (`job.d3plot`, `job.d3plot01` …, also as written by LS-DYNA with `d3plot=`). Several families in one folder open
+  as separate runs.
+- Checked state by state and column by column against OpenCourant's own converters (`anim_to_vtk`, `th_to_csv`) on
+  the Bumper Beam example and on a test model in `tests/radioss/`, which CI runs.
+
+### Nastran / OptiStruct
+- **OP2 results** open in the 3D view. Supported writers are MSC Nastran, NX / Simcenter Nastran, OptiStruct and
+  MYSTRAN. The reader is `web/op2.js`. It reads:
+  - static load cases and normal modes, with frequencies;
+  - displacements and rotations, transformed from local output systems (rectangular, cylindrical, spherical) to basic;
+  - shell (both fibres) and solid stresses, bar, beam, rod and spring stresses, strains and constraint forces;
+  - each state is labelled ("Subcase 2 · LABEL", "Mode 3 · 535.6 Hz"); Play animates mode shapes.
+- **Mesh** from the OP2 when the run wrote it, otherwise from the input deck opened with it (`web/bdf.js`):
+  - small, large and free field, tabs and continuations;
+  - INCLUDE files; only the files in the deck's INCLUDE tree are read;
+  - coordinate systems (CORD2R/C/S, CORD1R/C/S) and grids in local systems;
+  - shells, solids, 1D elements, RBE2/RBE3/RBAR/RROD/RJOINT and PLOTEL;
+  - part names from HyperMesh, ANSA, Femap and Patran comments.
+- Tables BinView doesn't use (matrices and others) are skipped.
+- Checked against pyNastran on twelve cases in `tests/nastran/`, which CI runs: MSC, NX and OptiStruct examples, and
+  a BinView test model run with MYSTRAN. Also checked on eight further real OP2 files (up to 33 MB and 43,000
+  elements) and the University of Bristol wing decks.
+
+### Interface
+- **Solver profile:** a Solver list at the top right (Auto, LS-DYNA, OpenRadioss / OpenCourant, Nastran / OptiStruct)
+  sets the open hints, the file filter and the default units. Each run in the Project Explorer shows a solver tag
+  (DYNA, RAD, NAS).
+- "File → Open binout files…" is now **"Open result files…"**.
+- Notes from the readers (INCLUDE files not opened, result types not read yet) are shown in the status bar.
+- The parts panel lists at most 2,000 parts, with a note; filter, hide, show and ghost still apply to all of them.
 - The probe shows "–" for elements that have no value for the current result.
-- d3plot families with a prefix now open (`job.d3plot`, `job.d3plot01` …, as written by LS-DYNA with `d3plot=` or by the Vortex-Radioss converter for OpenRadioss/OpenCourant results). Several families in one folder open as separate runs, labelled by their prefix.
+
+### Fixes
+- The Open, Export and data-tips dropdowns in the toolbar were cut off by the toolbar and hidden behind the Project
+  Explorer.
 
 ## 2.2.0 – desktop look (Dec 2026)
 
