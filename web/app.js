@@ -1464,7 +1464,7 @@
             const ux = unitFor(p, "x"), uy = unitFor(p, p.axis.get(c.uid) || "y"), st = BV.stats(c), where = cmp.title;
             if (!usesRun(c.recipe)) { if (!fixedOnce.has(`${key}|${c.name}`)) { fixedOnce.add(`${key}|${c.name}`); cmp.curves.push({ c, name: c.name, axis: p.axis.get(c.uid) }); } continue; }
             const put = (q, v, u) => rows.push({ run: label, page: where, curve: c.name, quantity: q, value: v, unit: u });
-            put("max", st.max[0] / uy[1], uy[0]); put(`time of max`, st.max[1] / ux[1], ux[0]);
+            put("max", st.max[0] / uy[1], uy[0]); put(U.same(c.xdim, U.D.time) ? "time of max" : "x at max", st.max[1] / ux[1], ux[0]);
             put("min", st.min[0] / uy[1], uy[0]); put("final", st.final / uy[1], uy[0]);
             // force–displacement curves: crush metrics
             if (U.same(c.xdim, U.D.length) && U.same(c.ydim, U.D.force)) {
@@ -1505,7 +1505,7 @@
           cmpAtts.push({ kind: "image", title: `${su.label} – ${tg === "session" ? "as in the session" : tg}`, caption: list.map((t) => `${t.label}: ${t.cap}`).join(" · "), data: cv.toDataURL("image/png"), name: fname });
         }
       }
-      if (opts.compare && (compare.size || cmpAtts.length) && done.length) {
+      if (opts.compare && (compare.size || cmpAtts.length) && done.length > 1) {      // a comparison needs two runs
         progress(0.95, "Comparison pages");
         S.attachments = cmpAtts;
         S.pages = [];
@@ -2570,7 +2570,7 @@
     return outF;
   }
 
-  Object.assign(S, { runBatch, batchGroups, BT, loadModel, d3Setup, d3History, sessionObject, ZipSink, evalRecipe, openRuns, groupFiles, selectComp, plotSelected, applyMath, applyFilter, resetFilter, showStats, showCrush, newPage, showPage, showView,
+  Object.assign(S, { runBatch, batchGroups, groupKinds, unitSystems: () => U.SYSTEMS.map((q) => [q.key, q.label]), BT, loadModel, d3Setup, d3History, sessionObject, ZipSink, evalRecipe, openRuns, groupFiles, selectComp, plotSelected, applyMath, applyFilter, resetFilter, showStats, showCrush, newPage, showPage, showView,
     page, panel, selected, renderCurves, refreshPlot, addCurve, setLayout, setMode, openAxes, applyAxes, openStyle, setStyle, styleOf, setStyleOf,
     buildReport, previewReport, generateReport, generatePPTX, renderPageAt, openD3, d3Assign, d3Layout, d3Update, d3Step, D3S, d3Snapshot, applyFringe, openFringe, addAttachments, saveSession, loadSession, pagePNG, plotEvidence, unitFor, renderSide, activeCurve });
   document.addEventListener("DOMContentLoaded", init);

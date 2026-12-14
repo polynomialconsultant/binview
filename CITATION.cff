@@ -10,7 +10,7 @@ doi: "10.5281/zenodo.25026136"
 repository-code: "https://github.com/polynomialconsultant/binview"
 url: "https://polynomialconsultant.github.io/binview/"
 license: MIT
-version: "2.3.0"
+version: "2.4.0"
 date-released: "2026-12-13"
 keywords:
   - LS-DYNA

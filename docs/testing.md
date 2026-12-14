@@ -168,10 +168,17 @@ mode animation and that the frequencies equal the OP2's.
 **d3plot.** Fixtures A and A_family hold the same results, one file vs a family. Both must give the same peak, at
 the same element.
 
+**Command line.** `cli/binview_batch.py` is run on the Radioss session. Its files must match the dialog's, and its
+CSVs must be identical to them. The test also checks `--list`, `--only`, `--no-3d`, `--no-png`, and the `--strict` exit
+status with the broken run.
+
 ```
 pip install playwright && python -m playwright install chromium
 python tests/batch/test_batch.py index.html tests/batch/runs tests/nastran/mystran fixtures
 ```
+
+`web/tools/make_batch_images.py` regenerates the tutorial screenshots and the example session
+`tests/batch/pulls.bvsession.json`.
 
 ## Python version
 

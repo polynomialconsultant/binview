@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 2.4.0 – Batch mode (Dec 2026)
+
+Set up plots and a 3D view on one run, then repeat them on a whole folder of runs: in the app, or from the command
+line. This covers LS-DYNA, OpenRadioss / OpenCourant and Nastran / OptiStruct.
 
 ### Batch mode
 - **File → Batch…** repeats a session's pages on a folder of runs (LS-DYNA, OpenRadioss / OpenCourant,
@@ -29,8 +32,16 @@
   unit system. Older sessions still batch their curves read straight from a run.
 - Entities can be matched by ID, or by name with ID as fallback. Global data is matched between LS-DYNA (ID 1) and
   Radioss (ID 0).
+- **Command line.** `cli/binview_batch.py SESSION RUNS -o OUT` runs the same batch in a headless browser
+  (Python + Playwright, or an installed Chrome / Edge). It has options for run selection, units, outputs, 3D states,
+  zip output and a strict exit status. See [docs/batch.md](docs/batch.md#command-line).
+- **Tutorial** on the main page. It uses three example OpenRadioss runs shipped in `tests/batch/runs`, with the
+  session `tests/batch/pulls.bvsession.json`.
+- Summary tables call the x position of a maximum *x at max* when x is not time, for example on cross-plots.
+- Comparison pages are written only when two or more runs were processed.
 - New test `tests/batch/test_batch.py` (Playwright) runs in CI on three Radioss runs in `tests/batch/runs` (time history
-  and animation), the MYSTRAN OP2 files and the d3plot fixtures.
+  and animation), the MYSTRAN OP2 files and the d3plot fixtures. It also runs the command-line runner and checks it
+  against the dialog. `web/tools/make_batch_images.py` regenerates the tutorial screenshots.
 
 ## 2.3.0 – OpenRadioss / OpenCourant and Nastran / OptiStruct (Dec 2026)
 

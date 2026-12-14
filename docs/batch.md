@@ -1,5 +1,8 @@
 # Batch mode
 
+> New to batch mode? Start with the [tutorial on the main page](../README.md#tutorial-three-runs-in-five-minutes). It
+> takes three example runs from the repository through every step.
+
 Batch mode repeats a set of plots and a 3D view on many runs. Set the pages and the D3plot tab up once on one run.
 BinView then rebuilds every curve and the 3D view on every other run and writes the images, curves, animations and
 reports for each one, plus a summary across runs.
@@ -135,10 +138,66 @@ A run that cannot be opened is listed and skipped. The batch carries on with the
 
 Global data (glstat) is matched between solvers: LS-DYNA numbers it 1 and Radioss 0.
 
-## For scripts
+## Command line
 
-The engine is `BVApp.runBatch(session, runs, options, sink, progress)` in the page. A command-line runner, driving the
-same function in headless Chrome, is planned.
+`cli/binview_batch.py` runs a batch without opening the app. It loads BinView in a headless browser and calls the same
+batch engine as **File → Batch…**, so the output is the same. The batch test checks this: the CLI and the dialog give
+the same files, and identical CSVs.
+
+**Install** (once):
+```
+pip install playwright
+python -m playwright install chromium
+```
+To use an installed Chrome or Edge instead of downloading Chromium, skip the second line and pass
+`--browser chrome` or `--browser msedge`.
+
+**Run:**
+```
+python cli/binview_batch.py SESSION RUNS -o OUT [options]
+```
+- `SESSION` is a session saved from the app (**File → Save session**).
+- `RUNS` is a folder with one sub-folder per run.
+- `OUT` is the output folder. It is created if needed, and files of the same name are overwritten. The default is
+  `<RUNS>_batch`.
+
+| Option | Default | What it does |
+|---|---|---|
+| `--list` | | show the session, the runs found and the unit systems, and stop |
+| `--only PATTERN`, `--exclude PATTERN` | all runs | pick runs by label; `*` and `?` wildcards; repeatable |
+| `--units SYSTEM` | the session's | model unit system: `kg-mm-ms`, `kg-m-s`, `ton-mm-s`, `g-mm-ms`, `kg-mm-s`, `lbf-in-s` |
+| `--match id\|name` | `id` | match entities by ID, or by name and then ID |
+| `--no-png`, `--no-csv` | | leave out page images or curve CSVs |
+| `--html`, `--pptx` | off | reports per run and for the comparison |
+| `--doc-layout` | slides | reports as documents |
+| `--no-summary`, `--no-compare` | | leave out the summary tables or the comparison |
+| `--no-3d` | | leave out the session's 3D view |
+| `--states LIST` | `session,last,peak` | 3D images at: `session`, `last`, `peak`, `first`, `all` |
+| `--times LIST` | | also 3D images at these times, in the session's display time unit |
+| `--no-gif` | | no animation |
+| `--fit` | | fit the camera to each run |
+| `--zip` | | also pack the output folder into `OUT.zip` |
+| `--app FILE\|URL` | `dist/binview.html` | the BinView page to use, e.g. a newer build or the hosted page |
+| `--browser` | `chromium` | `chrome` or `msedge` for an installed browser |
+| `--show` | | show the browser window, for troubleshooting |
+| `--strict` | | exit with status 2 if a run, curve or view was not found |
+| `-q` | | print only the result line |
+
+Exit status: 0 done, 1 error or no run processed, 2 something not found (with `--strict`).
+
+**Example: a nightly job.** Post-process whatever finished overnight and keep a dated copy:
+
+```
+python cli/binview_batch.py rail.bvsession.json /data/rail_doe -o /reports/rail_$(date +%F) --html --pptx --zip --strict
+```
+
+The runner sends no data anywhere. The page is loaded from a local file and the result files are read from your
+disk, as in the app.
+
+## Scripting the engine
+
+In the page, the engine is `BVApp.runBatch(session, runs, options, sink, progress)`. The command-line runner is a
+short example of driving it.
 - `runs` is a list of `{ label, th, d3 }` runs — time-history files and 3D files — from `BVApp.batchGroups(files)`.
 - `sink.write(path, data)` receives each output file.
-- `tests/batch/test_batch.py` shows the whole flow.
+- `options` uses the same names as the runner (see `cli/binview_batch.py`).

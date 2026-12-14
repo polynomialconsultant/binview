@@ -17,8 +17,9 @@ usage: python tests/batch/test_batch.py <index.html> <runs folder> [<nastran fol
    animation and that the frequencies equal the OP2's.
 3. d3plot (fixtures/A and fixtures/A_family hold the same results, one file vs a family). Checks that both give the
    same peak, at the same element.
+4. Command line: cli/binview_batch.py with the Radioss session gives the same files, curves and summary as the dialog.
 """
-import csv, glob, io, json, os, shutil, sys, tempfile, zipfile
+import csv, glob, pathlib, io, json, os, shutil, subprocess, sys, tempfile, zipfile
 from playwright.sync_api import sync_playwright
 
 html, src = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
@@ -105,7 +106,9 @@ with sync_playwright() as p:
     del sess["pages"][0]["panels"][0]["curves"][0]["recipe"]          # one curve in the older format
     sp = os.path.join(work, "pulls.bvsession.json"); json.dump(sess, open(sp, "w"))
 
+    radioss_session = sp
     detected, log, z = run_dialog(sp, runs, os.path.join(work, "radioss.zip"), ["#bt-html", "#bt-pptx"])
+    dialog_zip = z
     print(log.split("\n")[0])
     check(all(f"{r}" in detected for r in ["pull_v8", "pull_v10", "pull_v12", "broken"]) and "Radioss T01 + Radioss animation" in detected, "runs detected: " + detected.replace("\n", " | "))
     names = set(z.namelist())
@@ -184,6 +187,24 @@ with sync_playwright() as p:
               f"same peak from both: {g('single', 'peak max')} at {g('single', 'peak max at')} / {g('family', 'peak max')} at {g('family', 'peak max at')}")
         check({"single/3d_von_Mises_stress_max.gif", "family/3d_von_Mises_stress_max_peak.png", "comparison/3d_von_Mises_stress_peak.png"} <= set(z.namelist()), "d3plot images, animation and montage written")
     b.close()
+
+# -------------------------------------------------------------------- 4. command line
+print("== Command line")
+cli = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "cli", "binview_batch.py")
+out = os.path.join(work, "cli_out")
+lst = subprocess.run([sys.executable, cli, radioss_session, runs, "--list", "--app", html], capture_output=True, text=True)
+check(lst.returncode == 0 and "pull_v12" in lst.stdout and "Radioss T01 + Radioss animation" in lst.stdout, "--list shows the runs")
+r = subprocess.run([sys.executable, cli, radioss_session, runs, "-o", out, "--html", "--pptx", "--strict", "-q", "--app", html], capture_output=True, text=True)
+print("  " + (r.stdout.strip() or r.stderr.strip()).splitlines()[-1])
+check(r.returncode == 2, f"--strict exits with 2 because of the broken run (got {r.returncode})")
+got = {str(pathlib.Path(f).relative_to(out)).replace(os.sep, "/") for f in glob.glob(os.path.join(out, "**", "*"), recursive=True) if os.path.isfile(f)}
+want = set(n for n in dialog_zip.namelist() if not n.endswith("/"))
+check(got == want, f"the same {len(want)} files as the dialog" + ("" if got == want else f" – only CLI: {sorted(got - want)[:3]}, only dialog: {sorted(want - got)[:3]}"))
+same = [n for n in sorted(want) if n.endswith(".csv") and open(os.path.join(out, n), "rb").read() == dialog_zip.read(n)]
+check(len(same) == len([n for n in want if n.endswith(".csv")]), f"all {len(same)} CSV files (curves and summaries) identical to the dialog's")
+r = subprocess.run([sys.executable, cli, radioss_session, runs, "-o", out + "2", "--only", "pull_v8", "--no-3d", "--no-png", "-q", "--app", html], capture_output=True, text=True)
+got2 = {os.path.relpath(f, out + "2") for f in glob.glob(os.path.join(out + "2", "**", "*"), recursive=True) if os.path.isfile(f)}
+check(r.returncode == 0 and not any("3d_" in f or f.endswith(".png") for f in got2) and all(f.startswith(("pull_v8", "summary", "batch")) for f in got2), f"--only, --no-3d, --no-png respected ({len(got2)} files)")
 
 check(not errs, f"no page errors {errs[:3]}")
 print("work files:", work)
