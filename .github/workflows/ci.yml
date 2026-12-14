@@ -52,6 +52,11 @@ jobs:
           python -m venv pnv
           pnv/bin/pip install -q "numpy<2" pyNastran
           tests/nastran/run_checks.sh pnv/bin/python
+      - name: Batch mode end to end (headless Chromium)
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          python tests/batch/test_batch.py index.html tests/batch/runs
 
   python:
     name: Python version – tests

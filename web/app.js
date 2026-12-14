@@ -437,6 +437,49 @@
     }
   }
 
+  // ------------------------------------------------------- recipes
+  // Every curve made from a run records how it was made, so a session can be replayed on other runs (batch):
+  //   {k:"read", run, br, comp, lab, id, ename}          read from a run
+  //   {k:"op", op, p, of:[recipes]}                       a filter or math operation with its parameters (SI)
+  //   {k:"data", curve}                                   a curve with no recipe (CSV, test data): used as stored
+  const OPS = {
+    cfc: ([c], p) => BV.cfc(c, p.a), lowpass: ([c], p) => BV.butterworth(c, p.a), movavg: ([c], p) => BV.movingAverage(c, p.a),
+    clip: ([c], p) => BV.clip(c, p.lo, p.hi), integrate: ([c], p) => BV.integrate(c, p.c0), differentiate: ([c]) => BV.differentiate(c),
+    scale: ([c], p) => BV.scale(c, p.sx, p.sy), offset: ([c], p) => BV.offset(c, p.dx, p.dy), zerostart: ([c]) => BV.zeroStart(c),
+    abs: ([c]) => BV.absolute(c), negate: ([c]) => BV.negate(c), resample: ([c]) => BV.resample(c),
+    combine: (cs, p) => BV.combine(cs, p.mode), crossplot: (cs) => BV.crossplot(cs[0], cs[1]),
+  };
+  const serCurve = (c) => ({ name: c.name, x: [...c.x], y: [...c.y], t: c.t ? [...c.t] : null, xdim: c.xdim, ydim: c.ydim, xq: c.xq, yq: c.yq, source: c.source, history: c.history });
+  const recipeOf = (c) => c.recipe || { k: "data", curve: serCurve(c) };
+  function withRecipe(out, op, p, inputs) { out.recipe = { k: "op", op, p, of: inputs.map(recipeOf) }; return out; }
+  /** sessions saved before recipes: an unprocessed curve read from a run still has its source "run:branch/comp/label" */
+  function legacyRecipe(cd) {
+    const m = /^(.*):([^/:]+)\/([^/]+)\/(.+)$/.exec(cd.source || "");
+    if (!m || (cd.history && cd.history.length)) return null;
+    return { k: "read", run: m[1], br: m[2], comp: m[3], lab: m[4], id: m[4].split(" ")[0], ename: "" };
+  }
+  /** does a recipe depend on a run (anything read), or is it fixed data */
+  const usesRun = (r) => !!r && (r.k === "read" || (r.k === "op" && r.of.some(usesRun)));
+  /**
+   * Rebuild a curve from its recipe on another run. match: "id" (entity IDs) or "name" (entity names, else IDs).
+   * Throws an Error naming what is missing.
+   */
+  async function evalRecipe(r, runLabel, match = "id") {
+    if (r.k === "data") { const d = r.curve; return new BV.Curve(d.x, d.y, { name: d.name, t: d.t, xdim: d.xdim, ydim: d.ydim, xq: d.xq, yq: d.yq, source: d.source, history: d.history }); }
+    if (r.k === "op") { const ins = []; for (const q of r.of) ins.push(await evalRecipe(q, runLabel, match)); return withRecipe(OPS[r.op](ins, r.p), r.op, r.p, ins); }
+    const b = S.runs.get(runLabel).b;
+    if (!b.branches().includes(r.br)) throw new Error(`no ${r.br} database`);
+    if (!b.components(r.br).includes(r.comp)) throw new Error(`no ${r.comp} in ${r.br}`);
+    const labels = await b.columnLabels(r.br, r.comp);
+    let lab = null;
+    if (match === "name" && r.ename) { const names = await b.entityNames(r.br); for (const l of labels) if ((names.get(+l.split(" ")[0]) || "") === r.ename) { lab = l; break; } }
+    if (!lab) lab = labels.find((l) => l === r.lab) || labels.find((l) => l.split(" ")[0] === r.id) || (labels.length === 1 && /^(glstat|global|sleout|gceout|sphmassflow)$/.test(r.br) ? labels[0] : null);   // global data: ID 0 in Radioss, 1 in LS-DYNA
+    if (!lab) throw new Error(`no ${r.br}/${r.comp} entity ${r.ename && match === "name" ? `named "${r.ename}" or ` : ""}with ID ${r.id}`);
+    const [c] = await readCurves(runLabel, r.br, r.comp, [lab]);
+    if (!c) throw new Error(`${r.br}/${r.comp} ${lab} could not be read`);
+    return c;
+  }
+
   async function readCurves(runLabel, br, comp, labelsWanted) {
     const run = S.runs.get(runLabel), b = run.b;
     if (!b.branches().includes(br) || !b.components(br).includes(comp)) return [];
@@ -450,7 +493,9 @@
       const nm = names.get(+lab.split(" ")[0]);
       let name = labels.length > 1 ? `${comp.toUpperCase()} ${lab}${nm ? ` (${nm})` : ""}` : comp.toUpperCase();
       if (S.runs.size > 1) name = `${runLabel}: ${name}`;
-      outC.push(new BV.Curve(t, y, { name, xdim: U.D.time, ydim: g.dim, yq: g.q, source: `${runLabel}:${br}/${comp}/${lab}` }));
+      const c = new BV.Curve(t, y, { name, xdim: U.D.time, ydim: g.dim, yq: g.q, source: `${runLabel}:${br}/${comp}/${lab}` });
+      c.recipe = { k: "read", run: runLabel, br, comp, lab, id: lab.split(" ")[0], ename: nm || "" };
+      outC.push(c);
     }
     return outC;
   }
@@ -628,7 +673,7 @@
     if (ans === null) return;
     let tgt = targets.find((t) => t.label.split(":")[0] === ans.trim());
     if (!tgt) { const pg = newPage(); tgt = { pg, p: pg.panels[0] }; }
-    for (const c of sel) addCurve(c.derive(c.x, c.y, "copy", { name: c.name, t: c.t }), tgt.p);
+    for (const c of sel) { const k = c.derive(c.x, c.y, "copy", { name: c.name, t: c.t }); k.recipe = c.recipe || null; addCurve(k, tgt.p); }
     showPage(S.pages.indexOf(tgt.pg)); tgt.pg.active = tgt.pg.panels.indexOf(tgt.p); markActive(); renderCurves(); refreshPlot(tgt.p);
   }
 
@@ -672,8 +717,8 @@
     let res;
     try {
       if (!Number.isFinite(a) || (t === "tr" && !(b > a))) throw new Error("check the filter parameters");
-      const fn = { cfc: (c) => BV.cfc(c, a), lp: (c) => BV.butterworth(c, a), ma: (c) => BV.movingAverage(c, a), tr: (c) => BV.clip(c, a * ux, b * ux) }[t];
-      res = sel.map(fn);
+      const op = { cfc: ["cfc", { a }], lp: ["lowpass", { a }], ma: ["movavg", { a }], tr: ["clip", { lo: a * ux, hi: b * ux }] }[t];
+      res = sel.map((c) => withRecipe(OPS[op[0]]([c], op[1]), op[0], op[1], [c]));
     } catch (e) { return status(e.message, "err"); }
     const hid = [];
     if ($("#f-hide").checked) for (const c of sel) if (p.visible.get(c.uid) !== false) { p.visible.set(c.uid, false); hid.push(c.uid); }
@@ -704,16 +749,16 @@
     try {
       if (kind === "single") {
         if (!sel.length) throw new Error("select at least one curve");
-        const fn = { "Integrate": (c) => BV.integrate(c, v[0]), "Differentiate": BV.differentiate, "Scale": (c) => BV.scale(c, v[0], v[1]),
-          "Offset (display units)": (c) => BV.offset(c, v[0] * ux, v[1] * unitFor(p, p.axis.get(c.uid) || "y")[1]),
-          "Zero at start": BV.zeroStart, "Absolute value": BV.absolute, "Negate": BV.negate, "Resample (uniform)": (c) => BV.resample(c) }[name];
-        res = sel.map((c) => fn(c));
+        const op = (c) => ({ "Integrate": ["integrate", { c0: v[0] }], "Differentiate": ["differentiate", {}], "Scale": ["scale", { sx: v[0], sy: v[1] }],
+          "Offset (display units)": ["offset", { dx: v[0] * ux, dy: v[1] * unitFor(p, p.axis.get(c.uid) || "y")[1] }],
+          "Zero at start": ["zerostart", {}], "Absolute value": ["abs", {}], "Negate": ["negate", {}], "Resample (uniform)": ["resample", {}] })[name];
+        res = sel.map((c) => { const [k, prm] = op(c); return withRecipe(OPS[k]([c], prm), k, prm, [c]); });
       } else if (kind === "multi") {
         if (sel.length < 2) throw new Error("select two or more curves (Ctrl-click)");
-        res = [BV.combine(sel, MULTI[name])];
+        res = [withRecipe(OPS.combine(sel, { mode: MULTI[name] }), "combine", { mode: MULTI[name] }, sel)];
       } else {
         if (sel.length !== 2) throw new Error("select exactly two curves: x first, then y");
-        res = [BV.crossplot(sel[0], sel[1])];
+        res = [withRecipe(OPS.crossplot(sel), "crossplot", {}, sel)];
         if (p.curves.some((c) => !U.same(c.xdim, res[0].xdim))) {
           const pg = newPage(`${res[0].yq || "y"} vs ${res[0].xq || "x"}`);
           addCurve(res[0], pg.panels[0]); S.sel = [res[0].uid]; renderCurves(); refreshPlot(pg.panels[0]);
@@ -899,33 +944,45 @@
   }
 
   // ---------------------------------------------------------- session
-  function saveSession() {
-    const ser = (c) => ({ name: c.name, x: [...c.x], y: [...c.y], t: c.t ? [...c.t] : null, xdim: c.xdim, ydim: c.ydim, xq: c.xq, yq: c.yq, source: c.source, history: c.history });
-    const sess = { app: "BinView", version: 2, saved: new Date().toISOString(), settings: S.settings, project: S.project, notes: $("#out").textContent,
+  function sessionObject() {
+    const ser = (c) => ({ name: c.name, x: [...c.x], y: [...c.y], t: c.t ? [...c.t] : null, xdim: c.xdim, ydim: c.ydim, xq: c.xq, yq: c.yq, source: c.source, history: c.history, recipe: c.recipe || null });
+    return { app: "BinView", version: 2, saved: new Date().toISOString(), settings: S.settings, project: S.project, systems: Object.fromEntries([...S.runs].filter(([, r]) => r.system).map(([l, r]) => [l, r.system])), notes: $("#out").textContent,
       pages: S.pages.map((pg) => ({ title: pg.title, layout: pg.layout, active: pg.active, panels: pg.panels.map((p) => ({
         title: p.title, unitSel: p.unitSel, labels: p.plot.labels, view: p.plot.view, legendPos: p.plot.legendPos, legend: p.plot.legend, grid: p.plot.grid, timeColor: p.plot.timeColor, notes: p.plot.notes,
         curves: p.curves.map((c) => ({ ...ser(c), color: p.colors.get(c.uid), visible: p.visible.get(c.uid) !== false, axis: p.axis.get(c.uid), style: p.styles.get(c.uid) || null })) })) })) };
+  }
+  function saveSession() {
+    const sess = sessionObject();
     download(`${safe(S.project.title || page().title)}.bvsession.json`, JSON.stringify(sess), "application/json");
     status("Session saved – reopen it with Open → Open session (binout files are not included; curves are)");
+  }
+  const storedCurve = (cd) => {
+    const c = new BV.Curve(cd.x, cd.y, { name: cd.name, t: cd.t, xdim: cd.xdim, ydim: cd.ydim, xq: cd.xq, yq: cd.yq, source: cd.source, history: cd.history, axis: cd.axis });
+    c.recipe = (cd.recipe === undefined ? legacyRecipe(cd) : cd.recipe); return c;
+  };
+  /** build the pages of a session; makeCurve(cd, where) returns the curve to show (or null to leave it out) */
+  async function buildSessionPages(s, makeCurve = storedCurve) {
+    for (const pd of s.pages) {
+      const pg = newPage(pd.title); setLayout(pd.layout || "1");
+      for (const [j, qd] of pd.panels.entries()) {
+        const p = pg.panels[j]; if (!p) continue;
+        p.title = qd.title; p.unitSel = qd.unitSel || {};
+        Object.assign(p.plot, { labels: qd.labels || { x: null, y: null, y2: null }, view: qd.view, legendPos: qd.legendPos, legend: qd.legend !== false, grid: qd.grid !== false, timeColor: !!qd.timeColor, notes: qd.notes || [] });
+        for (const cd of qd.curves) {
+          const c = await makeCurve(cd, `${pd.title}${pd.panels.length > 1 ? ` · ${qd.title}` : ""}`); if (!c) continue;
+          addCurve(c, p); p.colors.set(c.uid, cd.color); p.visible.set(c.uid, cd.visible); if (cd.style) p.styles.set(c.uid, cd.style);
+          if (cd.axis) p.axis.set(c.uid, cd.axis);
+        }
+        refreshPlot(p, false);
+      }
+      pg.active = Math.min(pd.active || 0, pg.panels.length - 1);
+    }
   }
   async function loadSession(file) {
     try {
       const s = JSON.parse(await file.text()); if (s.app !== "BinView") throw new Error("not a BinView session");
       S.pages.forEach((pg) => pg.host.remove()); S.pages = [];
-      for (const pd of s.pages) {
-        const pg = newPage(pd.title); setLayout(pd.layout || "1");
-        pd.panels.forEach((qd, j) => {
-          const p = pg.panels[j]; if (!p) return;
-          p.title = qd.title; p.unitSel = qd.unitSel || {};
-          Object.assign(p.plot, { labels: qd.labels || { x: null, y: null, y2: null }, view: qd.view, legendPos: qd.legendPos, legend: qd.legend !== false, grid: qd.grid !== false, timeColor: !!qd.timeColor, notes: qd.notes || [] });
-          for (const cd of qd.curves) {
-            const c = new BV.Curve(cd.x, cd.y, { name: cd.name, t: cd.t, xdim: cd.xdim, ydim: cd.ydim, xq: cd.xq, yq: cd.yq, source: cd.source, history: cd.history, axis: cd.axis });
-            addCurve(c, p); p.colors.set(c.uid, cd.color); p.visible.set(c.uid, cd.visible); if (cd.style) p.styles.set(c.uid, cd.style);
-          }
-          refreshPlot(p, false);
-        });
-        pg.active = Math.min(pd.active || 0, pg.panels.length - 1);
-      }
+      await buildSessionPages(s);
       if (s.project) { Object.assign(S.project, s.project); saveProject(); }
       if (s.notes) $("#out").textContent = s.notes;
       $("#empty").hidden = true; showPage(0); status(`Session ${file.name} restored: ${s.pages.length} page(s)`);
@@ -1085,8 +1142,20 @@
     if (typeof CompressionStream === "undefined") return status("This browser cannot write .pptx files (no CompressionStream); use a current Chrome, Edge, Firefox or Safari", "err");
     busy(true, "Building PowerPoint…", 0.2);
     try {
+      const res = await pptxBuild(o);
+      download(`${safe(S.project.title)}_report_${stamp()}.pptx`, res.blob);
+      const [w, h] = res.size;
+      status(`PowerPoint saved (${(res.blob.size / 1048576).toFixed(1)} MB): ${res.slides} slides, ${(w / 914400).toFixed(2)}″ × ${(h / 914400).toFixed(2)}″, `
+        + `${S.templateBuf ? `template ${S.template.name} kept (${res.copied} parts copied unchanged)` : "BinView default template"}; layouts “${res.layouts.title}” / “${res.layouts.content}”`);
+      $("#rp-info").textContent = ` · PowerPoint: ${res.slides} slides`;
+      return res;
+    } catch (e) { status(`PowerPoint export failed: ${e.message}`, "err"); console.error(e); }
+    finally { busy(false); }
+  }
+  /** the PowerPoint of the current pages and runs (o: pages, checks, notes, hideSupplier) */
+  async function pptxBuild(o) {
       const runs = [...S.runs].map(([label, r]) => ({ label, system: U.SYSTEMS.find((s) => s.key === r.system).label, files: r.b.files.map((f) => f.name).join(", "), cards: r.cards }));
-      const res = await BVPptx.build({
+      return BVPptx.build({
         template: S.templateBuf || null, project: S.project, generated: nowString(), dateISO: new Date().toISOString(),
         pages: o.pages.map((i) => ({ index: i, title: S.pages[i].title, rows: S.pages[i].panels.flatMap(curveRows) })),
         renderPage: async (i, aspect) => {
@@ -1097,14 +1166,221 @@
         include: { checks: o.checks, notes: o.notes, hideSupplierOnSlides: o.hideSupplier },
         runsLine: runs.length ? `Runs: ${runs.map((r) => r.label).join(", ")}` : "",
       });
-      download(`${safe(S.project.title)}_report_${stamp()}.pptx`, res.blob);
-      const [w, h] = res.size;
-      status(`PowerPoint saved (${(res.blob.size / 1048576).toFixed(1)} MB): ${res.slides} slides, ${(w / 914400).toFixed(2)}″ × ${(h / 914400).toFixed(2)}″, `
-        + `${S.templateBuf ? `template ${S.template.name} kept (${res.copied} parts copied unchanged)` : "BinView default template"}; layouts “${res.layouts.title}” / “${res.layouts.content}”`);
-      $("#rp-info").textContent = ` · PowerPoint: ${res.slides} slides`;
-      return res;
-    } catch (e) { status(`PowerPoint export failed: ${e.message}`, "err"); console.error(e); }
-    finally { busy(false); }
+  }
+
+  // -------------------------------------------------------------- batch
+  // Replay a session on many runs: every curve is rebuilt from its recipe on each run, then pages, curves and
+  // reports are written per run, plus a summary across runs and comparison pages that overlay the runs.
+  // The engine is UI-free apart from building pages, so the command-line runner drives the same function.
+
+  /** output to a folder chosen by the user (File System Access API) */
+  class DirSink {
+    constructor(dir) { this.dir = dir; this.n = 0; }
+    async write(path, data) {
+      const parts = path.split("/"); let d = this.dir;
+      for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p, { create: true });
+      const fh = await d.getFileHandle(parts[parts.length - 1], { create: true }), w = await fh.createWritable();
+      await w.write(data); await w.close(); this.n++;
+    }
+  }
+  /** output collected in one zip */
+  class ZipSink {
+    constructor() { this.z = new BVPptx.ZipWriter(); this.n = 0; }
+    async write(path, data) {
+      const u8 = typeof data === "string" ? data : data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data;
+      await this.z.add(path, u8, !/\.(png|pptx|zip)$/i.test(path)); this.n++;
+    }
+    blob() { return new Blob([this.z.blob()], { type: "application/zip" }); }
+  }
+  const pngBlob = (cv) => new Promise((r) => cv.toBlob(r, "image/png"));
+  /** "RunA: NODOUT 12" → "NODOUT 12": names saved with a run prefix lose it in batch output */
+  function batchName(name, r) {
+    const runs = new Set(); const walk = (q) => { if (!q) return; if (q.k === "read") runs.add(q.run); if (q.k === "op") q.of.forEach(walk); }; walk(r);
+    let n = name; for (const lab of runs) n = n.split(`${lab}: `).join(""); return n;
+  }
+  /** files of one folder → runs: binout families and Radioss time histories, one run per sub-folder (or job) */
+  function batchGroups(files) {
+    const bin = files.filter((f) => /^binout\d*$/i.test(f.name)), th = files.filter((f) => BVRadTH.isName(f.name)), out = [];
+    out.push(...groupFiles(bin));
+    const g = new Map();
+    for (const f of th) {
+      const rel = f.webkitRelativePath || f._rel || "", dir = rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : "";
+      const key = `${dir}|${BVRadTH.prefix(f.name)}`;
+      if (!g.has(key)) g.set(key, [dir ? dir.split("/").pop() : BVRadTH.prefix(f.name) || "run", []]);
+      g.get(key)[1].push(f);
+    }
+    out.push(...g.values());
+    // the same label twice (two jobs in one folder): add the job name
+    const seen = new Map(); for (const gr of out) { const k = gr[0]; seen.set(k, (seen.get(k) || 0) + 1); }
+    for (const gr of out) if (seen.get(gr[0]) > 1) gr[0] = `${gr[0]} · ${gr[1][0].name.replace(/\d+$/, "")}`;
+    return out.sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
+  }
+
+  /**
+   * session: a session object (sessionObject() or a parsed .bvsession.json)
+   * groups: [[label, files]] runs; opts: { match: "id"|"name", system, png, csv, html, pptx, layout, summary, compare }
+   * sink: { write(path, string|Blob|Uint8Array) }; progress(fraction, text); returns { runs, missing, files }
+   */
+  async function runBatch(session, groups, opts, sink, progress = () => {}) {
+    const sysInfo = U.SYSTEMS.find((q) => q.key === opts.system);
+    if (!sysInfo) throw new Error(`unknown unit system "${opts.system}" – use one of ${U.SYSTEMS.map((q) => q.key).join(", ")}`);
+    const saved = { pages: S.pages, cur: S.cur, runs: S.runs, project: { ...S.project }, view: S.view, sel: S.sel };
+    const title = session.project && session.project.title ? session.project.title : saved.project.title || "Batch";
+    const log = [`BinView batch · ${nowString()}`, `Session: ${title} · ${session.pages.length} page(s)`, `Entity matching: ${opts.match === "name" ? "by name, else by ID" : "by ID"} · model units: ${sysInfo.label}`, ""];
+    const rows = [], compare = new Map(), meta = new Map(), done = [], missingAll = [];
+    const fixedOnce = new Set();
+    const tag = (i, t) => `${String(i + 1).padStart(2, "0")}_${safe(t)}`;
+    saved.pages.forEach((pg) => (pg.host.style.display = "none"));
+    if (S.view !== "page") showView("page");
+    try {
+      for (const [gi, [label, files]] of groups.entries()) {
+        const f0 = gi / groups.length, step = 1 / groups.length;
+        progress(f0, `${label}: reading`);
+        let run;
+        try {
+          const th = files.every((f) => BVRadTH.isName(f.name));
+          const b = await (th ? BVRadTH.RadTH : BV.Binout).open(files);
+          run = { b, system: opts.system, cards: [], parts: new Map() };
+        } catch (e) { log.push(`${label}: could not be opened – ${e.message}`, ""); missingAll.push({ run: label, what: "(run)", why: e.message }); continue; }
+        if (run.b.branches().includes("matsum")) try { run.parts = await run.b.entityNames("matsum"); } catch {}
+        S.runs = new Map([[label, run]]);
+        await runInsights(label);
+        S.pages = [];
+        const missing = [];
+        progress(f0 + 0.2 * step, `${label}: rebuilding ${session.pages.length} page(s)`);
+        await buildSessionPages(session, async (cd, where) => {
+          const r = (cd.recipe === undefined ? legacyRecipe(cd) : cd.recipe);
+          if (!usesRun(r)) return storedCurve(cd);              // CSV / test data: the same in every run
+          try { const c = await evalRecipe(r, label, opts.match); c.name = batchName(cd.name, r); return c; }
+          catch (e) { missing.push(`${where} – ${cd.name}: ${e.message}`); missingAll.push({ run: label, what: `${where} – ${cd.name}`, why: e.message }); return null; }
+        });
+        const dir = safe(label);
+        // per-run outputs
+        for (const [i, pg] of S.pages.entries()) {
+          if (opts.png) await sink.write(`${dir}/${tag(i, pg.title)}.png`, await pngBlob(renderPageAt(pg, 1600, 900, 1.5)));
+          if (opts.csv) for (const [j, p] of pg.panels.entries()) {
+            const cs = p.curves.filter((c) => p.visible.get(c.uid) !== false); if (!cs.length) continue;
+            await sink.write(`${dir}/${tag(i, pg.title)}${pg.panels.length > 1 ? `_${j + 1}` : ""}.csv`, BV.toCSV(cs, (c) => ({ x: unitFor(p, "x"), y: unitFor(p, p.axis.get(c.uid) || "y") })));
+          }
+        }
+        S.project = { ...saved.project, ...(session.project || {}), title: `${title} – ${label}` };
+        const all = S.pages.map((_, i) => i);
+        if (opts.html) { progress(f0 + 0.6 * step, `${label}: HTML report`); await sink.write(`${dir}/${safe(label)}_report.html`, buildReport({ pages: all, layout: opts.layout, checks: true, notes: false })); }
+        if (opts.pptx && typeof CompressionStream !== "undefined") { progress(f0 + 0.7 * step, `${label}: PowerPoint`); await sink.write(`${dir}/${safe(label)}_report.pptx`, (await pptxBuild({ pages: all, checks: true, notes: false, hideSupplier: false })).blob); }
+        // summary rows and comparison curves
+        for (const [i, pg] of S.pages.entries()) for (const [j, p] of pg.panels.entries()) {
+          const key = `${i}|${j}`, pd = session.pages[i], qd = pd && pd.panels[j];
+          if (!compare.has(key)) compare.set(key, { title: pd.panels.length > 1 ? `${pd.title} · ${qd.title}` : pd.title, unitSel: qd.unitSel || {}, labels: qd.labels, curves: [] });
+          const cmp = compare.get(key);
+          for (const c of p.curves.filter((k) => p.visible.get(k.uid) !== false)) {
+            const ux = unitFor(p, "x"), uy = unitFor(p, p.axis.get(c.uid) || "y"), st = BV.stats(c), where = cmp.title;
+            if (!usesRun(c.recipe)) { if (!fixedOnce.has(`${key}|${c.name}`)) { fixedOnce.add(`${key}|${c.name}`); cmp.curves.push({ c, name: c.name, axis: p.axis.get(c.uid) }); } continue; }
+            const put = (q, v, u) => rows.push({ run: label, page: where, curve: c.name, quantity: q, value: v, unit: u });
+            put("max", st.max[0] / uy[1], uy[0]); put(`time of max`, st.max[1] / ux[1], ux[0]);
+            put("min", st.min[0] / uy[1], uy[0]); put("final", st.final / uy[1], uy[0]);
+            // force–displacement curves: crush metrics
+            if (U.same(c.xdim, U.D.length) && U.same(c.ydim, U.D.force)) {
+              const m = BV.crushMetrics(c, null), eList = U.unitsFor(U.add(c.xdim, c.ydim)), eU = eList.find((u) => u[0] === PRESETS[S.settings.preset].map.energy) || eList[0];
+              put("energy absorbed", m["energy absorbed (loading)"] / eU[1], eU[0]); put("peak force", m["peak force"] / uy[1], uy[0]);
+              put("mean crush force", m["mean crush force"] / uy[1], uy[0]); put("crush force efficiency", m["crush force efficiency (MCF/peak)"], "");
+              put("max displacement", m["max displacement (loading)"] / ux[1], ux[0]);
+            }
+            const one = p.curves.filter((k) => usesRun(k.recipe)).length === 1;
+            cmp.curves.push({ c, name: one ? label : `${label}: ${c.name}`, axis: p.axis.get(c.uid) });
+          }
+        }
+        for (const cd of run.cards) rows.push({ run: label, page: "Model checks", curve: cd.title, quantity: "value", value: cd.value, unit: cd.level });
+        meta.set(label, { b: { files: run.b.files.map((f) => ({ name: f.name })) }, system: run.system, cards: run.cards });
+        log.push(`${label}: ${files.length} file(s), ${S.pages.reduce((n, pg) => n + pg.panels.reduce((m, p) => m + p.curves.length, 0), 0)} curve(s)` + (missing.length ? `, ${missing.length} not found:` : ""), ...missing.map((m) => `  – ${m}`), "");
+        done.push(label);
+        S.pages.forEach((pg) => pg.host.remove()); S.pages = [];
+        S.runs = new Map();
+      }
+      // across runs
+      if (opts.summary && rows.length) {
+        const q = (v) => (typeof v === "number" ? (Number.isFinite(v) ? String(+v.toPrecision(6)) : "") : `"${String(v).replace(/"/g, '""')}"`);
+        await sink.write("summary.csv", ["run,page,curve,quantity,value,unit", ...rows.map((r) => [r.run, r.page, r.curve, r.quantity, r.value, r.unit].map(q).join(","))].join("\n"));
+        // wide table: one row per run, one column per curve and quantity
+        const cols = [...new Set(rows.filter((r) => r.page !== "Model checks").map((r) => `${r.page} | ${r.curve} | ${r.quantity}${r.unit ? ` [${r.unit}]` : ""}`))];
+        const checks = [...new Set(rows.filter((r) => r.page === "Model checks").map((r) => r.curve))];
+        const wide = [["run", ...cols, ...checks.map((c) => `check: ${c}`)].map(q).join(",")];
+        for (const run of done) {
+          const mine = rows.filter((r) => r.run === run), v = new Map(mine.map((r) => [r.page === "Model checks" ? `check: ${r.curve}` : `${r.page} | ${r.curve} | ${r.quantity}${r.unit ? ` [${r.unit}]` : ""}`, r.value]));
+          wide.push([run, ...cols.map((c) => v.get(c) ?? ""), ...checks.map((c) => v.get(`check: ${c}`) ?? "")].map((x, k) => (k === 0 ? q(x) : q(x))).join(","));
+        }
+        await sink.write("summary_by_run.csv", wide.join("\n"));
+      }
+      if (opts.compare && compare.size && done.length) {
+        progress(0.95, "Comparison pages");
+        S.pages = [];
+        for (const cmp of compare.values()) {
+          const pg = newPage(cmp.title), p = pg.panels[0];
+          p.unitSel = cmp.unitSel; if (cmp.labels) p.plot.labels = cmp.labels;
+          for (const it of cmp.curves) { const k = it.c.derive(it.c.x, it.c.y, "copy", { name: it.name, t: it.c.t }); addCurve(k, p); if (it.axis) p.axis.set(k.uid, it.axis); }
+          refreshPlot(p, false);
+        }
+        S.runs = meta;
+        S.project = { ...saved.project, ...(session.project || {}), title: `${title} – comparison of ${done.length} runs` };
+        const all = S.pages.map((_, i) => i);
+        for (const [i, pg] of S.pages.entries()) if (opts.png || !(opts.html || opts.pptx)) await sink.write(`comparison/${tag(i, pg.title)}.png`, await pngBlob(renderPageAt(pg, 1600, 900, 1.5)));
+        if (opts.html) await sink.write(`comparison/comparison_report.html`, buildReport({ pages: all, layout: opts.layout, checks: true, notes: false }));
+        if (opts.pptx && typeof CompressionStream !== "undefined") await sink.write(`comparison/comparison_report.pptx`, (await pptxBuild({ pages: all, checks: true, notes: false, hideSupplier: false })).blob);
+        S.pages.forEach((pg) => pg.host.remove()); S.pages = [];
+      }
+      const nMiss = missingAll.filter((m) => m.what !== "(run)").length;
+      log.push(`${done.length} of ${groups.length} run(s) processed${done.length < groups.length ? `; ${groups.length - done.length} could not be opened` : ""}${nMiss ? `; ${nMiss} curve(s) not found` : ""}${done.length < groups.length || nMiss ? " (details above)" : ""}.`);
+      await sink.write("batch_log.txt", log.join("\n"));
+      progress(1, "done");
+      return { runs: done, missing: missingAll, files: sink.n, log };
+    } finally {
+      S.pages.forEach((pg) => pg.host.remove());
+      Object.assign(S, { pages: saved.pages, runs: saved.runs, sel: saved.sel }); Object.assign(S.project, saved.project);
+      S.pages.forEach((pg) => (pg.host.style.display = "none"));
+      if (S.pages.length) showPage(Math.min(saved.cur, S.pages.length - 1)); else newPage();
+      if (saved.view !== "page") showView(saved.view);
+      renderTree(); renderInsights(); renderProjectChip();
+    }
+  }
+
+  // batch dialog
+  const BT = { files: [], groups: [], session: null };
+  function openBatch() {
+    $("#bt-sessinfo").textContent = `${S.pages.length} page(s), ${S.pages.reduce((n, pg) => n + pg.panels.reduce((m, p) => m + p.curves.filter((c) => usesRun(c.recipe)).length, 0), 0)} curve(s) from runs`;
+    $("#bt-sys").innerHTML = U.SYSTEMS.map((q) => `<option value="${q.key}">${escapeHtml(q.label)}</option>`).join(""); $("#bt-sys").value = ([...S.runs.values()].find((r) => r.system) || { system: S.settings.defsys }).system;
+    $("#bt-dest-dir").disabled = typeof window.showDirectoryPicker !== "function";
+    if ($("#bt-dest-dir").disabled) $("#bt-dest-zip").checked = true;
+    renderBatchRuns(); $("#bt-log").textContent = ""; $("#batchdlg").showModal();
+  }
+  function renderBatchRuns() {
+    const g = BT.groups;
+    $("#bt-runs").innerHTML = g.length ? g.map(([l, f], i) => `<label class="chk"><input type="checkbox" data-run="${i}" checked> <b>${escapeHtml(l)}</b> <span class="muted">${f.length} file(s)${f.every((x) => BVRadTH.isName(x.name)) ? " · Radioss T01" : " · binout"}</span></label>`).join("")
+      : `<span class="muted">Choose a folder that holds one sub-folder per run (binout or Radioss T01 files).</span>`;
+    $("#bt-run").disabled = !g.length;
+  }
+  async function startBatch() {
+    let session = sessionObject();
+    if ($("#bt-src-file").checked) {
+      const f = $("#bt-sessfile").files[0]; if (!f) return ($("#bt-log").textContent = "Choose a session file, or use the current pages.");
+      try { session = JSON.parse(await f.text()); if (session.app !== "BinView") throw new Error("not a BinView session"); } catch (e) { return ($("#bt-log").textContent = `${f.name}: ${e.message}`); }
+    }
+    const nRun = session.pages.reduce((n, pd) => n + pd.panels.reduce((m, qd) => m + qd.curves.filter((cd) => usesRun((cd.recipe === undefined ? legacyRecipe(cd) : cd.recipe))).length, 0), 0);
+    if (!nRun) return ($("#bt-log").textContent = "The session has no curves read from a run, so there is nothing to repeat. Plot the curves you want from one run first.");
+    const groups = BT.groups.filter((_, i) => $(`#bt-runs [data-run="${i}"]`).checked); if (!groups.length) return;
+    const opts = { match: $("#bt-match").value, system: $("#bt-sys").value, png: $("#bt-png").checked, csv: $("#bt-csv").checked, html: $("#bt-html").checked, pptx: $("#bt-pptx").checked,
+      layout: $("#bt-slides").checked ? "slides" : "doc", summary: $("#bt-summary").checked, compare: $("#bt-compare").checked };
+    let sink, zip = $("#bt-dest-zip").checked;
+    if (!zip) { try { sink = new DirSink(await window.showDirectoryPicker({ mode: "readwrite", id: "binview-batch" })); } catch (e) { return ($("#bt-log").textContent = "No folder chosen."); } }
+    else sink = new ZipSink();
+    $("#bt-run").disabled = true; $("#bt-log").textContent = "";
+    const t0 = performance.now();
+    try {
+      const res = await runBatch(session, groups, opts, sink, (f, txt) => { busy(true, `Batch: ${txt}`, f); $("#bt-log").textContent = `${Math.round(100 * f)} % · ${txt}`; });
+      if (zip) download(`${safe(session.project && session.project.title ? session.project.title : "BinView")}_batch_${stamp()}.zip`, sink.blob());
+      const nBad = res.missing.filter((m) => m.what === "(run)").length, nMiss = res.missing.length - nBad;
+      const msg = `Batch done in ${((performance.now() - t0) / 1000).toFixed(1)} s: ${res.runs.length} run(s), ${res.files} file(s)${zip ? " in the zip" : " written"}` + (nBad ? ` · ${nBad} run(s) could not be opened` : "") + (nMiss ? ` · ${nMiss} curve(s) not found` : "") + (nBad || nMiss ? " – see batch_log.txt" : "");
+      $("#bt-log").textContent = `${msg}\n\n${res.log.slice(3).filter(Boolean).join("\n")}`; status(msg, nBad || nMiss ? "warn" : undefined);
+    } catch (e) { $("#bt-log").textContent = `Batch failed: ${e.message}`; status(`Batch failed: ${e.message}`, "err"); console.error(e); }
+    finally { busy(false); $("#bt-run").disabled = false; }
   }
 
   // ------------------------------------------------------------- d3plot
@@ -1712,7 +1988,7 @@
     const plotLay = (k) => () => { if (S.view !== "page") showPage(S.cur); setLayout(k); };
     const M = [
       ["File", [["Open result files…", "Ctrl+O", () => act("open-files")], ["Open folder of runs…", "", () => act("open-folder")], ["Import CSV curves…", "", () => act("import-csv")],
-        null, ["Open session…", "", () => act("open-session")], ["Save session", "Ctrl+S", saveSession], null,
+        null, ["Open session…", "", () => act("open-session")], ["Save session", "Ctrl+S", saveSession], null, ["Batch…", "", openBatch], null,
         ["Export plot page as PNG", "", () => act("export-png")], ["Export curves as CSV", "Ctrl+E", () => act("export-csv")],
         ["Export report as HTML…", "", () => { showView("report"); generateReport(); }], ["Export report as PowerPoint…", "", () => { showView("report"); generatePPTX(); }]]],
       ["Edit", [["Select all curves", "", clk("#cv-selall")], ["Copy curves to page…", "", clk("#cv-copy")], ["Delete selected curves", "Del", clk("#cv-del")], ["Remove all curves", "", clk("#cv-clear")],
@@ -1814,6 +2090,13 @@
     $("#st-preset").onchange = (e) => { S.settings.preset = e.target.value; S.pages.forEach((pg) => pg.panels.forEach((q) => { q.unitSel = {}; q.plot.view = null; })); saveSettings(); renderSide(); };
     $("#st-close").onclick = () => $("#settingsdlg").close();
     $("#rb-about").onclick = () => $("#aboutdlg").showModal();
+    $("#bt-dir").onchange = (e) => { BT.files = [...e.target.files]; BT.groups = batchGroups(BT.files); e.target.value = ""; renderBatchRuns(); };
+    $("#bt-pick").onclick = () => $("#bt-dir").click();
+    $("#bt-run").onclick = startBatch; $("#bt-close").onclick = () => $("#batchdlg").close();
+    $("#bt-sessfile").onchange = async (e) => {   // a session remembers the unit system of its runs
+      try { const sy = Object.values(JSON.parse(await e.target.files[0].text()).systems || {})[0]; if (sy && U.SYSTEMS.some((q) => q.key === sy)) $("#bt-sys").value = sy; } catch {}
+    };
+    $("#bt-src-file").onchange = $("#bt-src-cur").onchange = () => ($("#bt-sessfile").disabled = !$("#bt-src-file").checked);
     $("#ab-close").onclick = () => $("#aboutdlg").close();
 
     // files
@@ -2052,7 +2335,7 @@
     return outF;
   }
 
-  Object.assign(S, { openRuns, groupFiles, selectComp, plotSelected, applyMath, applyFilter, resetFilter, showStats, showCrush, newPage, showPage, showView,
+  Object.assign(S, { runBatch, batchGroups, BT, sessionObject, ZipSink, evalRecipe, openRuns, groupFiles, selectComp, plotSelected, applyMath, applyFilter, resetFilter, showStats, showCrush, newPage, showPage, showView,
     page, panel, selected, renderCurves, refreshPlot, addCurve, setLayout, setMode, openAxes, applyAxes, openStyle, setStyle, styleOf, setStyleOf,
     buildReport, previewReport, generateReport, generatePPTX, renderPageAt, openD3, d3Assign, d3Layout, d3Update, d3Step, D3S, d3Snapshot, applyFringe, openFringe, addAttachments, saveSession, loadSession, pagePNG, plotEvidence, unitFor, renderSide, activeCurve });
   document.addEventListener("DOMContentLoaded", init);

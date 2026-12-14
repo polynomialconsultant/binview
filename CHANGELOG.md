@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### Batch mode
+- **File → Batch…** repeats a session's pages on a folder of runs (LS-DYNA binout or OpenRadioss / OpenCourant
+  time histories). For each run it writes:
+  - page images and curve CSVs;
+  - optionally HTML and PowerPoint reports.
+
+  Across runs it writes:
+  - `summary.csv` and `summary_by_run.csv` — max, min, final, time of max, crush metrics for force–displacement
+    curves, and model checks;
+  - comparison pages with all runs overlaid;
+  - a log of anything not found.
+
+  Output goes to a chosen folder (Chrome, Edge) or one zip. See [docs/batch.md](docs/batch.md).
+- Curves now carry a recipe (source, filters and math, parameters in SI). Sessions store it, along with each run's
+  unit system. Older sessions still batch their curves read straight from a run.
+- Entities can be matched by ID, or by name with ID as fallback. Global data is matched between LS-DYNA (ID 1) and
+  Radioss (ID 0).
+- New test `tests/batch/test_batch.py` (Playwright) runs in CI. Its fixtures are three Radioss runs in
+  `tests/batch/runs`.
+
 ## 2.3.0 – OpenRadioss / OpenCourant and Nastran / OptiStruct (Dec 2026)
 
 BinView now reads results from three solver families, all in the same single HTML file.

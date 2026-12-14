@@ -144,6 +144,27 @@ converter writes about 6 significant digits. [tests/radioss/README.md](../tests/
 regenerate the files with OpenCourant. The same check was run on the OpenRadioss *Bumper Beam* example, which isn't
 stored here because of its licence (CC BY-NC 4.0).
 
+## Batch test
+
+`tests/batch/test_batch.py` drives batch mode end to end in headless Chromium (Playwright). The runs in
+`tests/batch/runs` are the Radioss test model pulled at 8, 10 and 12 mm/ms. The test:
+1. builds a session on `pull_v10` through the app — kinetic energy with a CFC 180 filter, the pulled node's
+   displacement and reaction force, and their cross-plot;
+2. saves the session, removes one curve's recipe to mimic an older session, and reloads the page;
+3. runs *File → Batch…* from the session file on the three runs plus a broken one.
+
+It checks that:
+- the curves rebuilt on `pull_v10` equal the interactive ones value for value;
+- every run gets its images, curves and reports, and the runs differ;
+- crush metrics are in the summary;
+- the broken run is logged and skipped;
+- the open pages are restored.
+
+```
+pip install playwright && python -m playwright install chromium
+python tests/batch/test_batch.py index.html tests/batch/runs
+```
+
 ## Python version
 
 ```
@@ -155,7 +176,7 @@ BINOUT_SAMPLE=../sample/LS-DYNA-sample/binout QT_QPA_PLATFORM=offscreen python -
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every push and pull request:
-1. **web:** rebuild, check that the committed build is current, then the binout, d3plot, Radioss and Nastran tests.
+1. **web:** rebuild, check that the committed build is current, then the binout, d3plot, Radioss, Nastran and batch tests.
 2. **python:** the Python version's tests with an offscreen Qt platform.
 
 ## Manual browser checks

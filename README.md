@@ -62,6 +62,7 @@ More in the [getting-started guide](docs/getting-started.md).
 - [d3plot viewer: results, comparing runs, controls and measurements](docs/d3plot.md)
 - [OpenRadioss and OpenCourant results](docs/radioss.md)
 - [Nastran and OptiStruct results](docs/nastran.md)
+- [Batch mode: one session on many runs](docs/batch.md)
 - [Reports: HTML, PowerPoint, templates and logos](docs/reports.md)
 - [Architecture and file formats](docs/architecture.md)
 - [Building and testing](docs/testing.md)
