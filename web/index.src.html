@@ -1207,12 +1207,12 @@ table.stab .cdot { width: 8px; height: 8px; margin-right: 5px; }
 
 <dialog id="batchdlg">
   <h2>Batch</h2>
-  <p class="muted" style="margin-top:0">Repeats a session's plots on many runs: each curve is rebuilt from the same variable, entity, filters and math on every run. Set the pages up on one run first.</p>
+  <p class="muted" style="margin-top:0">Repeats a session's plots and 3D view on many runs: each curve is rebuilt from the same variable, entity, filters and math, and the 3D view with the same result, fringe, camera and parts. Set them up on one run first.</p>
   <div class="sgrid">
     <span>Session</span><div class="col">
       <label class="chk"><input type="radio" name="bt-src" id="bt-src-cur" checked> Current pages <span class="muted" id="bt-sessinfo"></span></label>
       <div class="row"><label class="chk" style="white-space:nowrap"><input type="radio" name="bt-src" id="bt-src-file"> Session file</label><input type="file" id="bt-sessfile" accept=".json" disabled></div></div>
-    <span>Runs</span><div class="col"><div class="row"><button class="btn sm" id="bt-pick">Choose runs folder…</button><span class="muted">one sub-folder per run · binout or Radioss T01</span></div>
+    <span>Runs</span><div class="col"><div class="row"><button class="btn sm" id="bt-pick">Choose runs folder…</button><span class="muted">one sub-folder per run · binout, d3plot, Radioss T01 / A001…, Nastran OP2</span></div>
       <div id="bt-runs" class="bt-runs"></div></div>
     <span>Entities</span><select id="bt-match"><option value="id">Match by ID</option><option value="name">Match by name, else by ID</option></select>
     <span>Model units</span><select id="bt-sys"></select>
@@ -1220,6 +1220,16 @@ table.stab .cdot { width: 8px; height: 8px; margin-right: 5px; }
       <label class="chk"><input type="checkbox" id="bt-png" checked> Page images (PNG)</label><label class="chk"><input type="checkbox" id="bt-csv" checked> Curves (CSV)</label>
       <label class="chk"><input type="checkbox" id="bt-html"> HTML report</label><label class="chk"><input type="checkbox" id="bt-pptx"> PowerPoint report</label>
       <label class="chk" title="Reports as slides rather than a document"><input type="checkbox" id="bt-slides" checked> slide layout</label></div>
+    <span>3D view</span><div class="col"><label class="chk"><input type="checkbox" id="bt-d3"> <span id="bt-d3info" class="muted"></span></label>
+      <div class="row wrap" id="bt-d3opts"><span class="muted">Images at</span>
+        <label class="chk" title="The state shown when the session was saved (nearest time; same load case or mode for Nastran)"><input type="checkbox" id="bt-d3session" checked> session's state</label>
+        <label class="chk"><input type="checkbox" id="bt-d3last" checked> last state</label>
+        <label class="chk" title="The state with the highest value of the result over the visible parts"><input type="checkbox" id="bt-d3peak" checked> peak</label>
+        <label class="chk"><input type="checkbox" id="bt-d3first"> first</label>
+        <label class="chk" title="Every state, load case or mode"><input type="checkbox" id="bt-d3all"> all</label>
+        <label class="chk" title="Times in the time unit shown, comma separated (not for Nastran)">times <input id="bt-d3times" placeholder="e.g. 10, 20" style="width:90px"></label>
+        <label class="chk" title="Animated GIF through the states, or a mode shape swinging"><input type="checkbox" id="bt-d3gif" checked> animation (GIF)</label>
+        <label class="chk" title="Fit each model in the view instead of using the session's camera"><input type="checkbox" id="bt-d3fit"> fit camera to each run</label></div></div>
     <span>Across runs</span><div class="row wrap">
       <label class="chk"><input type="checkbox" id="bt-summary" checked> Summary tables (CSV)</label><label class="chk"><input type="checkbox" id="bt-compare" checked> Comparison pages (all runs overlaid)</label></div>
     <span>Write to</span><div class="row wrap">
@@ -1244,7 +1254,7 @@ table.stab .cdot { width: 8px; height: 8px; margin-right: 5px; }
     <li><b>Report:</b> slide thumbnails (untick a page to leave it out), a live preview, then <i>Export PowerPoint</i> (built on your template) or <i>Export HTML</i> (one file).</li>
     <li><b>View:</b> light or dark theme, explorer and tools panes (<kbd>[</kbd> <kbd>]</kbd>), focus mode (<kbd>M</kbd>, <kbd>Esc</kbd> to leave). Exports always use light colours.</li>
     <li><b>Sessions:</b> <i>File → Save session</i> stores pages, curves and styles; <i>File → Open session…</i> restores them.</li>
-    <li><b>Batch:</b> <i>File → Batch…</i> repeats the pages on a folder of runs (one sub-folder per run). It writes images, curves and reports for each run, plus a summary table and comparison pages across runs.</li>
+    <li><b>Batch:</b> <i>File → Batch…</i> repeats the pages and the D3plot view on a folder of runs (one sub-folder per run). It writes images, curves, 3D images, animations and reports for each run, plus a summary table and comparison pages across runs.</li>
     <li>Keys: <kbd>F</kbd> fit, <kbd>G</kbd> grid, <kbd>L</kbd> legend, <kbd>T</kbd> time colour, <kbd>Del</kbd> delete curves, <kbd>Ctrl+S</kbd> save, <kbd>Ctrl+O</kbd> open, <kbd>Ctrl+E</kbd> CSV.</li>
   </ul>
   <div class="row"><span class="grow"></span><button class="btn primary" id="ab-close">Close</button></div>
@@ -1263,6 +1273,7 @@ table.stab .cdot { width: 8px; height: 8px; margin-right: 5px; }
 <script>/*@BDF@*/</script>
 <script>/*@OP2@*/</script>
 <script>/*@D3VIEW@*/</script>
+<script>/*@GIF@*/</script>
 <script>/*@APP@*/</script>
 </body>
 </html>

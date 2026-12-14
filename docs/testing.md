@@ -146,23 +146,31 @@ stored here because of its licence (CC BY-NC 4.0).
 
 ## Batch test
 
-`tests/batch/test_batch.py` drives batch mode end to end in headless Chromium (Playwright). The runs in
-`tests/batch/runs` are the Radioss test model pulled at 8, 10 and 12 mm/ms. The test:
-1. builds a session on `pull_v10` through the app — kinetic energy with a CFC 180 filter, the pulled node's
-   displacement and reaction force, and their cross-plot;
-2. saves the session, removes one curve's recipe to mimic an older session, and reloads the page;
-3. runs *File → Batch…* from the session file on the three runs plus a broken one.
+`tests/batch/test_batch.py` drives batch mode end to end in headless Chromium (Playwright).
 
-It checks that:
+**Radioss.** The runs in `tests/batch/runs` are the Radioss test model pulled at 8, 10 and 12 mm/ms. Each run has a
+time history and animation files. The test builds a session on `pull_v10` through the app:
+- kinetic energy with a CFC 180 filter;
+- the pulled node's displacement and reaction force, and their cross-plot;
+- the element history of the most stressed element;
+- a von Mises 3D view.
+
+It saves the session, removes one curve's recipe to mimic an older session, reloads the page, and runs
+*File → Batch…* from the session file on the three runs plus a broken one. It checks that:
 - the curves rebuilt on `pull_v10` equal the interactive ones value for value;
-- every run gets its images, curves and reports, and the runs differ;
-- crush metrics are in the summary;
-- the broken run is logged and skipped;
-- the open pages are restored.
+- the 3D peak equals a direct scan of the states, at the same element;
+- every run gets its images, curves, reports, 3D images and animation (one frame per state), and the runs differ;
+- the broken run is logged and skipped, and the open pages are restored.
+
+**Nastran.** A mode-shape view is batched over the two MYSTRAN OP2 runs of one model. The test checks the 24-frame
+mode animation and that the frequencies equal the OP2's.
+
+**d3plot.** Fixtures A and A_family hold the same results, one file vs a family. Both must give the same peak, at
+the same element.
 
 ```
 pip install playwright && python -m playwright install chromium
-python tests/batch/test_batch.py index.html tests/batch/runs
+python tests/batch/test_batch.py index.html tests/batch/runs tests/nastran/mystran fixtures
 ```
 
 ## Python version

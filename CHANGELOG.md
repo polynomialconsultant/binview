@@ -3,8 +3,8 @@
 ## Unreleased
 
 ### Batch mode
-- **File → Batch…** repeats a session's pages on a folder of runs (LS-DYNA binout or OpenRadioss / OpenCourant
-  time histories). For each run it writes:
+- **File → Batch…** repeats a session's pages on a folder of runs (LS-DYNA, OpenRadioss / OpenCourant,
+  Nastran / OptiStruct). For each run it writes:
   - page images and curve CSVs;
   - optionally HTML and PowerPoint reports.
 
@@ -15,12 +15,22 @@
   - a log of anything not found.
 
   Output goes to a chosen folder (Chrome, Edge) or one zip. See [docs/batch.md](docs/batch.md).
+- **3D results in batch.** d3plot, Radioss animation files and Nastran / OptiStruct OP2 files are batched too. Each
+  sub-folder is one run: its time history and 3D files together. Batch rebuilds the session's D3plot view on each run —
+  result, fringe settings and range, camera, and part visibility, transparency and colours (by part ID) — and writes:
+  - images at the session's state, last, first, peak, every state or given times;
+  - an animated GIF: states for crash runs, the mode shape for normal modes;
+  - peak values with where and when they occur, per-load-case maxima, and mode frequencies, in the summary;
+  - side-by-side images of all runs in the comparison folder and report.
+
+  Node and element histories plotted from 3D results are rebuilt on each run by ID. A new GIF writer is
+  `web/gif.js`.
 - Curves now carry a recipe (source, filters and math, parameters in SI). Sessions store it, along with each run's
   unit system. Older sessions still batch their curves read straight from a run.
 - Entities can be matched by ID, or by name with ID as fallback. Global data is matched between LS-DYNA (ID 1) and
   Radioss (ID 0).
-- New test `tests/batch/test_batch.py` (Playwright) runs in CI. Its fixtures are three Radioss runs in
-  `tests/batch/runs`.
+- New test `tests/batch/test_batch.py` (Playwright) runs in CI on three Radioss runs in `tests/batch/runs` (time history
+  and animation), the MYSTRAN OP2 files and the d3plot fixtures.
 
 ## 2.3.0 – OpenRadioss / OpenCourant and Nastran / OptiStruct (Dec 2026)
 

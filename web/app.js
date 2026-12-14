@@ -459,7 +459,7 @@
     return { k: "read", run: m[1], br: m[2], comp: m[3], lab: m[4], id: m[4].split(" ")[0], ename: "" };
   }
   /** does a recipe depend on a run (anything read), or is it fixed data */
-  const usesRun = (r) => !!r && (r.k === "read" || (r.k === "op" && r.of.some(usesRun)));
+  const usesRun = (r) => !!r && (r.k === "read" || r.k === "d3h" || (r.k === "op" && r.of.some(usesRun)));
   /**
    * Rebuild a curve from its recipe on another run. match: "id" (entity IDs) or "name" (entity names, else IDs).
    * Throws an Error naming what is missing.
@@ -467,7 +467,13 @@
   async function evalRecipe(r, runLabel, match = "id") {
     if (r.k === "data") { const d = r.curve; return new BV.Curve(d.x, d.y, { name: d.name, t: d.t, xdim: d.xdim, ydim: d.ydim, xq: d.xq, yq: d.yq, source: d.source, history: d.history }); }
     if (r.k === "op") { const ins = []; for (const q of r.of) ins.push(await evalRecipe(q, runLabel, match)); return withRecipe(OPS[r.op](ins, r.p), r.op, r.p, ins); }
-    const b = S.runs.get(runLabel).b;
+    if (r.k === "d3h") {
+      const m = S.d3.get(runLabel); if (!m) throw new Error("no 3D results (d3plot, animation or OP2) in this run");
+      const res = m.d.results().find((x) => x.key === r.key); if (!res) throw new Error(`no “${r.key}” result in the 3D files`);
+      return d3HistCurve(runLabel, d3Index(m.d, r), res, r.layer || "max", r.name);
+    }
+    const run = S.runs.get(runLabel); if (!run) throw new Error("no time-history files (binout or T01) in this run");
+    const b = run.b;
     if (!b.branches().includes(r.br)) throw new Error(`no ${r.br} database`);
     if (!b.components(r.br).includes(r.comp)) throw new Error(`no ${r.comp} in ${r.br}`);
     const labels = await b.columnLabels(r.br, r.comp);
@@ -944,9 +950,23 @@
   }
 
   // ---------------------------------------------------------- session
+  /** the active 3D view as a recipe: result, look, range, camera and parts (by ID) */
+  function d3Setup() {
+    const vp = d3vp(), r = d3cur(); if (!vp || !r || !vp.view || !vp.view.model) return null;
+    const v = vp.view, d = r.d, res = d3Res(r), parts = { hidden: [], opacity: {}, color: {} };
+    d.parts.forEach((p, i) => {
+      if (!v.partVis[i]) parts.hidden.push(p.id);
+      const a = v.partOpacity(i); if (a < 0.995) parts.opacity[p.id] = +a.toFixed(3);
+      const c = v.partRGB(i), c0 = BVD3View.partColor(i); if (c.some((x, k) => x !== c0[k])) parts.color[p.id] = c;
+    });
+    return { run: vp.label, kind: d.kind || "lsdyna", key: res.key, label: res.label, layer: D3S.layer, system: r.system, state: vp.s, stateKind: d.stateKind || "time",
+      time: d.states.length ? d.times[vp.s] * U.toSI(r.system, U.D.time) : 0,
+      look: { cmap: D3S.cmap, custom: D3S.custom, reverse: D3S.reverse, levels: D3S.levels, below: D3S.below, above: D3S.above, fmt: D3S.fmt, dec: D3S.dec, bg: D3S.bg, bgc: D3S.bgc, scale: D3S.scale, edges: v.edges },
+      rangeMode: D3S.rangeMode, range: D3S.range, camera: v.getCamera(), parts };
+  }
   function sessionObject() {
     const ser = (c) => ({ name: c.name, x: [...c.x], y: [...c.y], t: c.t ? [...c.t] : null, xdim: c.xdim, ydim: c.ydim, xq: c.xq, yq: c.yq, source: c.source, history: c.history, recipe: c.recipe || null });
-    return { app: "BinView", version: 2, saved: new Date().toISOString(), settings: S.settings, project: S.project, systems: Object.fromEntries([...S.runs].filter(([, r]) => r.system).map(([l, r]) => [l, r.system])), notes: $("#out").textContent,
+    return { app: "BinView", version: 2, saved: new Date().toISOString(), settings: S.settings, project: S.project, systems: Object.fromEntries([...S.runs, ...S.d3].filter(([, r]) => r.system).map(([l, r]) => [l, r.system])), d3: d3Setup(), notes: $("#out").textContent,
       pages: S.pages.map((pg) => ({ title: pg.title, layout: pg.layout, active: pg.active, panels: pg.panels.map((p) => ({
         title: p.title, unitSel: p.unitSel, labels: p.plot.labels, view: p.plot.view, legendPos: p.plot.legendPos, legend: p.plot.legend, grid: p.plot.grid, timeColor: p.plot.timeColor, notes: p.plot.notes,
         curves: p.curves.map((c) => ({ ...ser(c), color: p.colors.get(c.uid), visible: p.visible.get(c.uid) !== false, axis: p.axis.get(c.uid), style: p.styles.get(c.uid) || null })) })) })) };
@@ -1195,25 +1215,165 @@
   const pngBlob = (cv) => new Promise((r) => cv.toBlob(r, "image/png"));
   /** "RunA: NODOUT 12" → "NODOUT 12": names saved with a run prefix lose it in batch output */
   function batchName(name, r) {
-    const runs = new Set(); const walk = (q) => { if (!q) return; if (q.k === "read") runs.add(q.run); if (q.k === "op") q.of.forEach(walk); }; walk(r);
+    const runs = new Set(); const walk = (q) => { if (!q) return; if (q.k === "read" || q.k === "d3h") runs.add(q.run); if (q.k === "op") q.of.forEach(walk); }; walk(r);
     let n = name; for (const lab of runs) n = n.split(`${lab}: `).join(""); return n;
   }
-  /** files of one folder → runs: binout families and Radioss time histories, one run per sub-folder (or job) */
+  /** a folder of runs → [{ label, th, d3 }]: per sub-folder, the time history (binout family or Radioss T01)
+   * and the 3D results (d3plot family, Radioss animation files, or an OP2 with its decks) of each job */
+  const isTHName = (n) => /^binout\d*$/i.test(n) || BVRadTH.isName(n);
+  const is3DName = (n) => BVD3.isD3plotName(n) || BVRad.isAnimName(n) || BVOP2.isOP2Name(n);
   function batchGroups(files) {
-    const bin = files.filter((f) => /^binout\d*$/i.test(f.name)), th = files.filter((f) => BVRadTH.isName(f.name)), out = [];
-    out.push(...groupFiles(bin));
-    const g = new Map();
-    for (const f of th) {
-      const rel = f.webkitRelativePath || f._rel || "", dir = rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : "";
-      const key = `${dir}|${BVRadTH.prefix(f.name)}`;
-      if (!g.has(key)) g.set(key, [dir ? dir.split("/").pop() : BVRadTH.prefix(f.name) || "run", []]);
-      g.get(key)[1].push(f);
+    const dirOf = (f) => { const rel = f.webkitRelativePath || f._rel || ""; return rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : ""; };
+    const dirs = new Map();
+    for (const f of files) {
+      if (!isTHName(f.name) && !is3DName(f.name) && !BVBDF.isDeckName(f.name)) continue;
+      const d = dirOf(f); if (!dirs.has(d)) dirs.set(d, []); dirs.get(d).push(f);
     }
-    out.push(...g.values());
-    // the same label twice (two jobs in one folder): add the job name
-    const seen = new Map(); for (const gr of out) { const k = gr[0]; seen.set(k, (seen.get(k) || 0) + 1); }
-    for (const gr of out) if (seen.get(gr[0]) > 1) gr[0] = `${gr[0]} · ${gr[1][0].name.replace(/\d+$/, "")}`;
-    return out.sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
+    const out = [];
+    for (const [dir, fs] of dirs) {
+      const base = dir ? dir.split("/").pop() : "", th = [];
+      const bin = fs.filter((f) => /^binout\d*$/i.test(f.name)); if (bin.length) th.push(["binout", bin]);
+      const tg = new Map(); for (const f of fs.filter((f) => BVRadTH.isName(f.name))) { const k = BVRadTH.prefix(f.name) || "T01"; if (!tg.has(k)) tg.set(k, []); tg.get(k).push(f); }
+      th.push(...tg);
+      const d3 = fs.some((f) => is3DName(f.name)) ? d3groups(fs.filter((f) => is3DName(f.name) || BVBDF.isDeckName(f.name))) : [];
+      const runs = th.map(([key, l]) => ({ key, th: l, d3: null }));
+      for (const [key, l] of d3) {
+        // the same job name (Radioss jobT01 + jobA001 …), or the only time history and the only 3D set of the folder
+        const m = runs.find((r) => !r.d3 && r.key === key) || (th.length === 1 && d3.length === 1 ? runs[0] : null);
+        if (m) m.d3 = l; else runs.push({ key, th: null, d3: l });
+      }
+      for (const r of runs) out.push({ label: runs.length === 1 ? base || r.key : base ? `${base} · ${r.key}` : r.key, th: r.th, d3: r.d3 });
+    }
+    const seen = new Map(); for (const g of out) { let l = g.label, k = 2; while (seen.has(l)) l = `${g.label} (${k++})`; seen.set(l, 1); g.label = l; }
+    return out.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+  }
+  const groupKinds = (g) => [g.th && (g.th.every((f) => BVRadTH.isName(f.name)) ? "Radioss T01" : "binout"),
+    g.d3 && (g.d3.some((f) => BVOP2.isOP2Name(f.name)) ? "Nastran OP2" : g.d3.every((f) => BVRad.isAnimName(f.name)) ? "Radioss animation" : "d3plot")].filter(Boolean);
+
+  const tidy = (t) => safe(t).replace(/_+/g, "_").replace(/^_|_$/g, "");
+  // ---- 3D views in batch: an offscreen view, so the D3plot tab is left alone
+  async function d3Extremes(v, r, res, layer, onProgress) {
+    const d = r.d, per = [];
+    for (let s = 0; s < d.states.length; s++) {
+      const vals = res.loc === "node" ? await d.nodeScalar(s, res.key) : await d.elemScalar(s, res.key, layer), alive = res.loc === "elem" ? await d.alive(s) : null;
+      let lo = Infinity, hi = -Infinity, ilo = -1, ihi = -1;
+      for (let i = 0; i < vals.length; i++) {
+        const x = vals[i]; if (!Number.isFinite(x)) continue;
+        if (res.loc === "elem" && (!v.partVis[v.elemPart[i]] || (alive && !alive[i]))) continue;
+        if (x < lo) { lo = x; ilo = i; } if (x > hi) { hi = x; ihi = i; }
+      }
+      per.push({ lo, hi, ilo, ihi }); onProgress((s + 1) / d.states.length);
+    }
+    let a = -1, b = -1; per.forEach((q, s) => { if (q.ihi >= 0 && (b < 0 || q.hi > per[b].hi)) b = s; if (q.ilo >= 0 && (a < 0 || q.lo < per[a].lo)) a = s; });
+    return { per, sMax: b, sMin: a, lo: a >= 0 ? per[a].lo : NaN, hi: b >= 0 ? per[b].hi : NaN };
+  }
+  /** images, animation and peak values of one run's 3D results, set up like the session's 3D view */
+  async function batch3D(label, r, su, opts, sink, dir, onProgress) {
+    const d = r.d, res = d.results().find((x) => x.key === su.key);
+    if (!res) throw new Error(`no “${su.label}” result in the 3D files`);
+    const n = d.states.length, look = su.look, nas = d.kind === "nastran", modes = d.stateKind === "mode";
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;left:-20000px;top:0;width:1600px;height:900px;";
+    document.body.appendChild(host);
+    const v = new BVD3View.D3View(host, { style: () => d3Style(look), nav: () => D3S.nav, logos: () => (S.settings.logosOn !== false ? logoImages() : []) });
+    const out = { rows: [], atts: [], tiles: new Map(), files: [] };
+    try {
+      v.fmt = (x) => d3Fmt(x, look);
+      v.setModel(d, r.mesh);
+      v.setColormap(look.cmap === "custom" && look.custom ? look.custom : look.cmap, look.reverse);
+      Object.assign(v, { levels: look.levels, below: look.below, above: look.above, scale: look.scale ?? 1 }); if (look.edges != null) v.edges = look.edges;
+      const idx = new Map(d.parts.map((p, i) => [p.id, i]));
+      v.setPartVisibleList(su.parts.hidden.map((id) => idx.get(id)).filter((i) => i != null), false);
+      for (const [id, a] of Object.entries(su.parts.opacity)) if (idx.has(+id)) v.setPartOpacity([idx.get(+id)], a);
+      for (const [id, c] of Object.entries(su.parts.color)) if (idx.has(+id)) v.setPartColor(idx.get(+id), c);
+      if (!opts.d3fit && su.camera) v.setCamera(su.camera, true);
+      const u = d3Unit(r, res), kSI = res.dim && res.dim !== "none" && res.key !== "thkp" ? U.toSI(r.system, U.D[res.dim]) : 1, tu = d3TU();
+      const lopt = res.layered && res.loc === "elem" ? [...$("#d3-layer").options].find((o) => o.value === su.layer) : null, lay = lopt ? ` (${lopt.text.toLowerCase()})` : "";
+      const rname = `${res.label}${lay}`, fbase = `3d_${tidy(res.label)}${lopt ? `_${tidy(su.layer)}` : ""}`, tOf = (s) => d.times[s] * U.toSI(r.system, U.D.time);
+      const sLabel = (s) => (d.stateLabel ? d.stateLabel(s) : `t = ${fmtNum(tOf(s) / tu[1])} ${tu[0]}`);
+      const fringe = res.loc !== "part" && n > 0;
+      // peak values over all states (also used for the peak image, a range over all states and the animation)
+      const needScan = fringe && !modes && (opts.d3peak || opts.summary || su.rangeMode === "all" || (opts.d3gif && !nas));
+      const ext = needScan ? await d3Extremes(v, r, res, su.layer, (f) => onProgress(0.4 * f)) : null;
+      const rangeFor = (auto, whole) => {
+        let rg = su.rangeMode === "manual" || su.rangeMode === "lock" ? su.range && [su.range[0] / kSI, su.range[1] / kSI] : whole && ext && Number.isFinite(ext.lo) ? [ext.lo, ext.hi] : auto;
+        if (!rg) rg = [0, 1];
+        if (rg[1] - rg[0] < 1e-12 * (Math.abs(rg[1]) + 1)) rg = [rg[0], rg[0] + (Math.abs(rg[0]) || 1) * 1e-6];
+        return rg;
+      };
+      const draw = async (s, whole = su.rangeMode === "all") => {
+        const st = await d3LoadState(v, r, res, s, su.layer); st.apply();
+        const auto = v.mode ? v.autoRange() : null; v.range = rangeFor(auto, whole);
+        v.title = `${label}  ·  ${rname}`;
+        v.sub = st.has ? `${sLabel(s)}   ·   state ${s + 1} / ${n}${v.mode && auto ? `   ·   min ${d3Fmt(auto[0] * u.k, look)}  max ${d3Fmt(auto[1] * u.k, look)} ${u.label}` : ""}` : "geometry only";
+        return v.snapshot(1 / (window.devicePixelRatio || 1));
+      };
+      // which states
+      const want = new Map();                                     // tag → state
+      const near = (tSI) => nearestState(d.times, tSI, r.system);
+      if (n) {
+        if (opts.d3session) want.set("session", nas ? Math.min(su.state, n - 1) : su.kind === (d.kind || "lsdyna") && su.stateKind !== "mode" ? near(su.time) : Math.min(su.state, n - 1));
+        if (opts.d3first) want.set("first", 0);
+        if (opts.d3last) want.set("last", n - 1);
+        if (opts.d3peak && ext && ext.sMax >= 0) want.set("peak", ext.sMax);
+        for (const t of opts.d3times || []) if (!nas) want.set(`t=${+t.toPrecision(4)}${tu[0]}`, near(t * tu[1]));
+        if (opts.d3all) for (let s = 0; s < n; s++) want.set(`state${String(s + 1).padStart(3, "0")}`, s);
+      } else want.set("geometry", 0);
+      let k = 0;
+      for (const [tg, s] of want) {
+        const cv = await draw(s), fname = `${fbase}_${tidy(tg)}.png`;
+        await sink.write(`${dir}/${fname}`, await pngBlob(cv)); out.files.push(fname);
+        const cap = n ? `${tg === "peak" ? "Peak – " : tg === "session" ? "" : tg === "last" ? "Last state – " : tg === "first" ? "First state – " : ""}${sLabel(s)}` : "geometry only";
+        if (opts.html || opts.pptx) out.atts.push({ kind: "image", title: `${label} – ${rname}`, caption: cap, data: cv.toDataURL("image/png"), name: fname });
+        if (!tg.startsWith("state")) { const t = document.createElement("canvas"); t.width = 1200; t.height = 675; t.getContext("2d").drawImage(cv, 0, 0, 1200, 675); out.tiles.set(tg, { cv: t, cap }); }
+        onProgress(0.4 + (0.4 * ++k) / want.size);
+      }
+      // animation: crash runs through their states, a mode shape swinging; load cases are not animated
+      if (opts.d3gif && n && !(nas && !modes)) {
+        host.style.width = "960px"; host.style.height = "540px";
+        const frames = [], grab = (cv) => { const c = document.createElement("canvas"); c.width = 960; c.height = 540; const g = c.getContext("2d"); g.drawImage(cv, 0, 0, 960, 540); frames.push({ data: g.getImageData(0, 0, 960, 540).data, width: 960, height: 540 }); };
+        let delay = 10;
+        if (modes) {
+          const s0 = want.get("session") ?? 0, sc = look.scale ?? 1; await draw(s0, false); delay = 5;
+          for (let i = 0; i < 24; i++) { v.scale = sc * Math.sin((2 * Math.PI * i) / 24); grab(v.snapshot(1 / (window.devicePixelRatio || 1))); }
+          v.scale = sc;
+        } else {
+          const step = Math.max(1, Math.ceil(n / (opts.d3frames || 60)));
+          for (let s = 0; s < n; s += step) { grab(await draw(s, true)); onProgress(0.8 + (0.15 * s) / n); }
+          if ((n - 1) % step) grab(await draw(n - 1, true));
+        }
+        const gif = BVGif.encode(frames, { delay }), fname = `${fbase}.gif`;
+        await sink.write(`${dir}/${fname}`, gif); out.files.push(fname);
+        host.style.width = "1600px"; host.style.height = "900px";
+      }
+      // peak values (display units)
+      if (opts.summary && modes) d.states.forEach((st, s2) => { if (st.freq != null) out.rows.push({ run: label, page: "3D", curve: "Normal modes", quantity: `frequency · mode ${st.value}`, value: st.freq, unit: "Hz" }); });
+      if (opts.summary && ext) {
+        const where = (i) => res.loc === "node" ? `node ${d.nodeIds[i]}` : (() => { const e = d.elemInfo(i); return e ? `${e.type} ${e.id}` : ""; })();
+        const part = (i) => { if (res.loc !== "elem") return ""; const e = d.elemInfo(i); return e && e.part ? `${e.part.id}${e.part.title ? ` ${e.part.title}` : ""}` : ""; };
+        const put = (q, val, unit) => out.rows.push({ run: label, page: "3D", curve: rname, quantity: q, value: val, unit });
+        for (const [nm, sx, key, ikey] of [["max", ext.sMax, "hi", "ihi"], ["min", ext.sMin, "lo", "ilo"]]) {
+          if (sx < 0 || (nm === "min" && !(ext.lo < 0))) continue;      // a minimum only for results that go negative
+          const q = ext.per[sx];
+          put(`peak ${nm}`, q[key] * u.k, u.label);
+          if (nas) put(`peak ${nm} in`, sLabel(sx), ""); else put(`time of peak ${nm}`, tOf(sx) / tu[1], tu[0]);
+          put(`peak ${nm} at`, where(q[ikey]), ""); if (res.loc === "elem") put(`peak ${nm} part`, part(q[ikey]), "");
+        }
+        if (nas) ext.per.forEach((q, s2) => { if (q.ihi >= 0) put(`max · ${sLabel(s2)}`, q.hi * u.k, u.label); });
+        if (!nas) { const q = ext.per[n - 1]; if (q && q.ihi >= 0) put("max at last state", q.hi * u.k, u.label); }
+      }
+      return out;
+    } finally {
+      try { v._ro && v._ro.disconnect(); const x = v.gl && v.gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } catch {}
+      host.remove();
+    }
+  }
+  /** tiles of every run side by side */
+  function montage(tiles) {
+    const nC = Math.min(3, tiles.length), nR = Math.ceil(tiles.length / nC), W = 1200, H = 675, out = document.createElement("canvas");
+    out.width = nC * W; out.height = nR * H; const g = out.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, out.width, out.height);
+    tiles.forEach((t, i) => g.drawImage(t.cv, (i % nC) * W, Math.floor(i / nC) * H));
+    return out;
   }
 
   /**
@@ -1224,27 +1384,41 @@
   async function runBatch(session, groups, opts, sink, progress = () => {}) {
     const sysInfo = U.SYSTEMS.find((q) => q.key === opts.system);
     if (!sysInfo) throw new Error(`unknown unit system "${opts.system}" – use one of ${U.SYSTEMS.map((q) => q.key).join(", ")}`);
-    const saved = { pages: S.pages, cur: S.cur, runs: S.runs, project: { ...S.project }, view: S.view, sel: S.sel };
+    const saved = { pages: S.pages, cur: S.cur, runs: S.runs, d3: S.d3, atts: S.attachments, project: { ...S.project }, view: S.view, sel: S.sel };
+    // [label, files] pairs (older callers) → { label, th, d3 }
+    groups = groups.map((g) => (Array.isArray(g) ? { label: g[0], th: g[1].filter((f) => isTHName(f.name)), d3: g[1].filter((f) => !isTHName(f.name)) } : g))
+      .map((g) => ({ ...g, th: g.th && g.th.length ? g.th : null, d3: g.d3 && g.d3.length ? g.d3 : null }));
+    const su = opts.d3 !== false ? session.d3 : null;
+    const needsD3 = !!su || session.pages.some((pd) => pd.panels.some((qd) => qd.curves.some((cd) => { const w = (q) => q && (q.k === "d3h" || (q.k === "op" && q.of.some(w))); return w(cd.recipe); })));
+    const tiles = new Map(), cmpAtts = [];
     const title = session.project && session.project.title ? session.project.title : saved.project.title || "Batch";
-    const log = [`BinView batch · ${nowString()}`, `Session: ${title} · ${session.pages.length} page(s)`, `Entity matching: ${opts.match === "name" ? "by name, else by ID" : "by ID"} · model units: ${sysInfo.label}`, ""];
+    const log = [`BinView batch · ${nowString()}`, `Session: ${title} · ${session.pages.length} page(s)${su ? ` · 3D view: ${su.label}` : ""}`, `Entity matching: ${opts.match === "name" ? "by name, else by ID" : "by ID"} · model units: ${sysInfo.label}`, ""];
     const rows = [], compare = new Map(), meta = new Map(), done = [], missingAll = [];
     const fixedOnce = new Set();
     const tag = (i, t) => `${String(i + 1).padStart(2, "0")}_${safe(t)}`;
     saved.pages.forEach((pg) => (pg.host.style.display = "none"));
     if (S.view !== "page") showView("page");
     try {
-      for (const [gi, [label, files]] of groups.entries()) {
-        const f0 = gi / groups.length, step = 1 / groups.length;
+      for (const [gi, grp] of groups.entries()) {
+        const label = grp.label, f0 = gi / groups.length, step = 1 / groups.length;
         progress(f0, `${label}: reading`);
-        let run;
-        try {
-          const th = files.every((f) => BVRadTH.isName(f.name));
-          const b = await (th ? BVRadTH.RadTH : BV.Binout).open(files);
+        let run = null, model = null; const bad = [];
+        if (grp.th) try {
+          const th = grp.th.every((f) => BVRadTH.isName(f.name));
+          const b = await (th ? BVRadTH.RadTH : BV.Binout).open(grp.th);
           run = { b, system: opts.system, cards: [], parts: new Map() };
-        } catch (e) { log.push(`${label}: could not be opened – ${e.message}`, ""); missingAll.push({ run: label, what: "(run)", why: e.message }); continue; }
-        if (run.b.branches().includes("matsum")) try { run.parts = await run.b.entityNames("matsum"); } catch {}
-        S.runs = new Map([[label, run]]);
-        await runInsights(label);
+        } catch (e) { bad.push(`time history: ${e.message}`); }
+        if (grp.d3 && needsD3) try { model = { ...(await loadModel(grp.d3, (f) => progress(f0 + 0.1 * f * step, `${label}: reading 3D results`))), system: opts.system }; }
+          catch (e) { bad.push(`3D results: ${e.message}`); }
+        const files = [...(grp.th || []), ...(grp.d3 || [])];
+        if (!run && !model) {
+          const why = bad.join("; ") || (grp.d3 ? "only 3D results, and the session has no 3D view or 3D history curves" : "no result files");
+          log.push(`${label}: could not be opened – ${why}`, ""); missingAll.push({ run: label, what: "(run)", why }); continue;
+        }
+        if (run && run.b.branches().includes("matsum")) try { run.parts = await run.b.entityNames("matsum"); } catch {}
+        S.runs = run ? new Map([[label, run]]) : new Map();
+        S.d3 = model ? new Map([[label, model]]) : new Map();
+        if (run) await runInsights(label);
         S.pages = [];
         const missing = [];
         progress(f0 + 0.2 * step, `${label}: rebuilding ${session.pages.length} page(s)`);
@@ -1255,16 +1429,30 @@
           catch (e) { missing.push(`${where} – ${cd.name}: ${e.message}`); missingAll.push({ run: label, what: `${where} – ${cd.name}`, why: e.message }); return null; }
         });
         const dir = safe(label);
-        // per-run outputs
+        // per-run outputs (pages with curves; an empty page left in the session is skipped)
+        const hasCurves = (pg) => pg.panels.some((p) => p.curves.length);
         for (const [i, pg] of S.pages.entries()) {
+          if (!hasCurves(pg)) continue;
           if (opts.png) await sink.write(`${dir}/${tag(i, pg.title)}.png`, await pngBlob(renderPageAt(pg, 1600, 900, 1.5)));
           if (opts.csv) for (const [j, p] of pg.panels.entries()) {
             const cs = p.curves.filter((c) => p.visible.get(c.uid) !== false); if (!cs.length) continue;
             await sink.write(`${dir}/${tag(i, pg.title)}${pg.panels.length > 1 ? `_${j + 1}` : ""}.csv`, BV.toCSV(cs, (c) => ({ x: unitFor(p, "x"), y: unitFor(p, p.axis.get(c.uid) || "y") })));
           }
         }
+        // 3D view
+        S.attachments = [];
+        let d3files = [];
+        if (su && model) {
+          progress(f0 + 0.4 * step, `${label}: 3D images`);
+          try {
+            const o = await batch3D(label, model, su, opts, sink, dir, (f) => progress(f0 + (0.4 + 0.2 * f) * step, `${label}: 3D images`));
+            rows.push(...o.rows); S.attachments = o.atts; d3files = o.files;
+            for (const [tg, t] of o.tiles) { if (!tiles.has(tg)) tiles.set(tg, []); tiles.get(tg).push({ ...t, label }); }
+          } catch (e) { missing.push(`3D view – ${su.label}: ${e.message}`); missingAll.push({ run: label, what: `3D view – ${su.label}`, why: e.message }); }
+        } else if (su && grp.th && !grp.d3) { missing.push(`3D view – ${su.label}: no 3D results (d3plot, animation or OP2) in this run`); missingAll.push({ run: label, what: "3D view", why: "no 3D results" }); }
+        for (const b of bad) missing.push(`could not read the ${b}`);
         S.project = { ...saved.project, ...(session.project || {}), title: `${title} – ${label}` };
-        const all = S.pages.map((_, i) => i);
+        const all = S.pages.map((_, i) => i).filter((i) => hasCurves(S.pages[i]));
         if (opts.html) { progress(f0 + 0.6 * step, `${label}: HTML report`); await sink.write(`${dir}/${safe(label)}_report.html`, buildReport({ pages: all, layout: opts.layout, checks: true, notes: false })); }
         if (opts.pptx && typeof CompressionStream !== "undefined") { progress(f0 + 0.7 * step, `${label}: PowerPoint`); await sink.write(`${dir}/${safe(label)}_report.pptx`, (await pptxBuild({ pages: all, checks: true, notes: false, hideSupplier: false })).blob); }
         // summary rows and comparison curves
@@ -1289,12 +1477,12 @@
             cmp.curves.push({ c, name: one ? label : `${label}: ${c.name}`, axis: p.axis.get(c.uid) });
           }
         }
-        for (const cd of run.cards) rows.push({ run: label, page: "Model checks", curve: cd.title, quantity: "value", value: cd.value, unit: cd.level });
-        meta.set(label, { b: { files: run.b.files.map((f) => ({ name: f.name })) }, system: run.system, cards: run.cards });
-        log.push(`${label}: ${files.length} file(s), ${S.pages.reduce((n, pg) => n + pg.panels.reduce((m, p) => m + p.curves.length, 0), 0)} curve(s)` + (missing.length ? `, ${missing.length} not found:` : ""), ...missing.map((m) => `  – ${m}`), "");
+        if (run) for (const cd of run.cards) rows.push({ run: label, page: "Model checks", curve: cd.title, quantity: "value", value: cd.value, unit: cd.level });
+        meta.set(label, { b: { files: files.map((f) => ({ name: f.name })) }, system: opts.system, cards: run ? run.cards : [] });
+        log.push(`${label}: ${files.length} file(s) (${groupKinds(grp).join(" + ")}), ${S.pages.reduce((n, pg) => n + pg.panels.reduce((m, p) => m + p.curves.length, 0), 0)} curve(s)${d3files.length ? `, ${d3files.length} 3D image(s)` : ""}` + (missing.length ? `, ${missing.length} not found:` : ""), ...missing.map((m) => `  – ${m}`), "");
         done.push(label);
         S.pages.forEach((pg) => pg.host.remove()); S.pages = [];
-        S.runs = new Map();
+        S.runs = new Map(); S.d3 = new Map(); model = null;
       }
       // across runs
       if (opts.summary && rows.length) {
@@ -1310,10 +1498,19 @@
         }
         await sink.write("summary_by_run.csv", wide.join("\n"));
       }
-      if (opts.compare && compare.size && done.length) {
+      if (opts.compare && tiles.size && done.length > 1) {
+        for (const [tg, list] of tiles) {
+          const cv = montage(list), fname = `3d_${tidy(su.label)}_${tidy(tg)}.png`;
+          await sink.write(`comparison/${fname}`, await pngBlob(cv));
+          cmpAtts.push({ kind: "image", title: `${su.label} – ${tg === "session" ? "as in the session" : tg}`, caption: list.map((t) => `${t.label}: ${t.cap}`).join(" · "), data: cv.toDataURL("image/png"), name: fname });
+        }
+      }
+      if (opts.compare && (compare.size || cmpAtts.length) && done.length) {
         progress(0.95, "Comparison pages");
+        S.attachments = cmpAtts;
         S.pages = [];
         for (const cmp of compare.values()) {
+          if (!cmp.curves.length) continue;
           const pg = newPage(cmp.title), p = pg.panels[0];
           p.unitSel = cmp.unitSel; if (cmp.labels) p.plot.labels = cmp.labels;
           for (const it of cmp.curves) { const k = it.c.derive(it.c.x, it.c.y, "copy", { name: it.name, t: it.c.t }); addCurve(k, p); if (it.axis) p.axis.set(k.uid, it.axis); }
@@ -1328,13 +1525,13 @@
         S.pages.forEach((pg) => pg.host.remove()); S.pages = [];
       }
       const nMiss = missingAll.filter((m) => m.what !== "(run)").length;
-      log.push(`${done.length} of ${groups.length} run(s) processed${done.length < groups.length ? `; ${groups.length - done.length} could not be opened` : ""}${nMiss ? `; ${nMiss} curve(s) not found` : ""}${done.length < groups.length || nMiss ? " (details above)" : ""}.`);
+      log.push(`${done.length} of ${groups.length} run(s) processed${done.length < groups.length ? `; ${groups.length - done.length} could not be opened` : ""}${nMiss ? `; ${nMiss} curve(s) or view(s) not found` : ""}${done.length < groups.length || nMiss ? " (details above)" : ""}.`);
       await sink.write("batch_log.txt", log.join("\n"));
       progress(1, "done");
       return { runs: done, missing: missingAll, files: sink.n, log };
     } finally {
       S.pages.forEach((pg) => pg.host.remove());
-      Object.assign(S, { pages: saved.pages, runs: saved.runs, sel: saved.sel }); Object.assign(S.project, saved.project);
+      Object.assign(S, { pages: saved.pages, runs: saved.runs, d3: saved.d3, attachments: saved.atts, sel: saved.sel }); Object.assign(S.project, saved.project);
       S.pages.forEach((pg) => (pg.host.style.display = "none"));
       if (S.pages.length) showPage(Math.min(saved.cur, S.pages.length - 1)); else newPage();
       if (saved.view !== "page") showView(saved.view);
@@ -1345,16 +1542,25 @@
   // batch dialog
   const BT = { files: [], groups: [], session: null };
   function openBatch() {
-    $("#bt-sessinfo").textContent = `${S.pages.length} page(s), ${S.pages.reduce((n, pg) => n + pg.panels.reduce((m, p) => m + p.curves.filter((c) => usesRun(c.recipe)).length, 0), 0)} curve(s) from runs`;
-    $("#bt-sys").innerHTML = U.SYSTEMS.map((q) => `<option value="${q.key}">${escapeHtml(q.label)}</option>`).join(""); $("#bt-sys").value = ([...S.runs.values()].find((r) => r.system) || { system: S.settings.defsys }).system;
+    const su = d3Setup();
+    $("#bt-sessinfo").textContent = `${S.pages.length} page(s), ${S.pages.reduce((n, pg) => n + pg.panels.reduce((m, p) => m + p.curves.filter((c) => usesRun(c.recipe)).length, 0), 0)} curve(s) from runs${su ? ` · 3D: ${su.label}` : ""}`;
+    $("#bt-sys").innerHTML = U.SYSTEMS.map((q) => `<option value="${q.key}">${escapeHtml(q.label)}</option>`).join(""); $("#bt-sys").value = ([...S.runs.values(), ...S.d3.values()].find((r) => r.system) || { system: S.settings.defsys }).system;
+    batchD3Info(su);
     $("#bt-dest-dir").disabled = typeof window.showDirectoryPicker !== "function";
     if ($("#bt-dest-dir").disabled) $("#bt-dest-zip").checked = true;
     renderBatchRuns(); $("#bt-log").textContent = ""; $("#batchdlg").showModal();
   }
+  /** the 3D part of the dialog follows the session: on when it has a 3D view */
+  function batchD3Info(su) {
+    BT.su = su;
+    $("#bt-d3info").textContent = su ? `${su.label} · from ${su.run} · ${su.rangeMode === "manual" || su.rangeMode === "lock" ? "fixed fringe range" : su.rangeMode === "all" ? "range over all states" : "range per image"}` : "none – open a d3plot, animation or OP2 and set up its view, or use a session saved with one";
+    $$("#bt-d3opts input").forEach((x) => (x.disabled = !su));
+    $("#bt-d3").checked = !!su; $("#bt-d3").disabled = !su;
+  }
   function renderBatchRuns() {
     const g = BT.groups;
-    $("#bt-runs").innerHTML = g.length ? g.map(([l, f], i) => `<label class="chk"><input type="checkbox" data-run="${i}" checked> <b>${escapeHtml(l)}</b> <span class="muted">${f.length} file(s)${f.every((x) => BVRadTH.isName(x.name)) ? " · Radioss T01" : " · binout"}</span></label>`).join("")
-      : `<span class="muted">Choose a folder that holds one sub-folder per run (binout or Radioss T01 files).</span>`;
+    $("#bt-runs").innerHTML = g.length ? g.map((r, i) => `<label class="chk"><input type="checkbox" data-run="${i}" checked> <b>${escapeHtml(r.label)}</b> <span class="muted">${(r.th || []).length + (r.d3 || []).length} file(s) · ${groupKinds(r).join(" + ")}</span></label>`).join("")
+      : `<span class="muted">Choose a folder that holds one sub-folder per run.</span>`;
     $("#bt-run").disabled = !g.length;
   }
   async function startBatch() {
@@ -1364,10 +1570,15 @@
       try { session = JSON.parse(await f.text()); if (session.app !== "BinView") throw new Error("not a BinView session"); } catch (e) { return ($("#bt-log").textContent = `${f.name}: ${e.message}`); }
     }
     const nRun = session.pages.reduce((n, pd) => n + pd.panels.reduce((m, qd) => m + qd.curves.filter((cd) => usesRun((cd.recipe === undefined ? legacyRecipe(cd) : cd.recipe))).length, 0), 0);
-    if (!nRun) return ($("#bt-log").textContent = "The session has no curves read from a run, so there is nothing to repeat. Plot the curves you want from one run first.");
+    const use3D = $("#bt-d3").checked && !!session.d3;
+    if (!nRun && !use3D) return ($("#bt-log").textContent = "The session has no curves read from a run and no 3D view, so there is nothing to repeat. Plot the curves (or set up the 3D view) on one run first.");
+    const times = $("#bt-d3times").value.split(/[,;\s]+/).filter(Boolean).map(Number);
+    if (times.some((t) => !Number.isFinite(t))) return ($("#bt-log").textContent = "3D times: numbers separated by commas, in the time unit shown.");
     const groups = BT.groups.filter((_, i) => $(`#bt-runs [data-run="${i}"]`).checked); if (!groups.length) return;
     const opts = { match: $("#bt-match").value, system: $("#bt-sys").value, png: $("#bt-png").checked, csv: $("#bt-csv").checked, html: $("#bt-html").checked, pptx: $("#bt-pptx").checked,
-      layout: $("#bt-slides").checked ? "slides" : "doc", summary: $("#bt-summary").checked, compare: $("#bt-compare").checked };
+      layout: $("#bt-slides").checked ? "slides" : "doc", summary: $("#bt-summary").checked, compare: $("#bt-compare").checked,
+      d3: use3D, d3session: $("#bt-d3session").checked, d3last: $("#bt-d3last").checked, d3peak: $("#bt-d3peak").checked, d3first: $("#bt-d3first").checked, d3all: $("#bt-d3all").checked,
+      d3times: times, d3gif: $("#bt-d3gif").checked, d3fit: $("#bt-d3fit").checked };
     let sink, zip = $("#bt-dest-zip").checked;
     if (!zip) { try { sink = new DirSink(await window.showDirectoryPicker({ mode: "readwrite", id: "binview-batch" })); } catch (e) { return ($("#bt-log").textContent = "No folder chosen."); } }
     else sink = new ZipSink();
@@ -1377,7 +1588,7 @@
       const res = await runBatch(session, groups, opts, sink, (f, txt) => { busy(true, `Batch: ${txt}`, f); $("#bt-log").textContent = `${Math.round(100 * f)} % · ${txt}`; });
       if (zip) download(`${safe(session.project && session.project.title ? session.project.title : "BinView")}_batch_${stamp()}.zip`, sink.blob());
       const nBad = res.missing.filter((m) => m.what === "(run)").length, nMiss = res.missing.length - nBad;
-      const msg = `Batch done in ${((performance.now() - t0) / 1000).toFixed(1)} s: ${res.runs.length} run(s), ${res.files} file(s)${zip ? " in the zip" : " written"}` + (nBad ? ` · ${nBad} run(s) could not be opened` : "") + (nMiss ? ` · ${nMiss} curve(s) not found` : "") + (nBad || nMiss ? " – see batch_log.txt" : "");
+      const msg = `Batch done in ${((performance.now() - t0) / 1000).toFixed(1)} s: ${res.runs.length} run(s), ${res.files} file(s)${zip ? " in the zip" : " written"}` + (nBad ? ` · ${nBad} run(s) could not be opened` : "") + (nMiss ? ` · ${nMiss} curve(s) or view(s) not found` : "") + (nBad || nMiss ? " – see batch_log.txt" : "");
       $("#bt-log").textContent = `${msg}\n\n${res.log.slice(3).filter(Boolean).join("\n")}`; status(msg, nBad || nMiss ? "warn" : undefined);
     } catch (e) { $("#bt-log").textContent = `Batch failed: ${e.message}`; status(`Batch failed: ${e.message}`, "err"); console.error(e); }
     finally { busy(false); $("#bt-run").disabled = false; }
@@ -1418,16 +1629,20 @@
     }
     return [...g.values()];
   }
+  /** d3plot family, Radioss animation files or OP2 (+ decks) → model and display mesh */
+  async function loadModel(files, onProgress = () => {}) {
+    const rad = files.every((f) => BVRad.isAnimName(f.name)), nas = files.some((f) => BVOP2.isOP2Name(f.name));
+    const d = await (nas ? BVOP2.Model : rad ? BVRad.RadAnim : BVD3.D3plot).open(files, onProgress);
+    onProgress(0.95);
+    return { d, mesh: BVD3.buildMesh(d), rad, nas };
+  }
   async function openD3(groups) {
     const added = [];
     for (const [label0, files] of groups) {
       busy(true, `Reading ${label0} geometry…`, 0.05); status(`Reading ${label0}…`, "busy");
       try {
         const t0 = performance.now();
-        const rad = files.every((f) => BVRad.isAnimName(f.name)), nas = files.some((f) => BVOP2.isOP2Name(f.name));
-        const d = await (nas ? BVOP2.Model : rad ? BVRad.RadAnim : BVD3.D3plot).open(files, (f) => busy(true, `Indexing ${label0}…`, f));
-        busy(true, "Building display mesh…", 0.95);
-        const mesh = BVD3.buildMesh(d);
+        const { d, mesh, rad, nas } = await loadModel(files, (f) => busy(true, f < 0.95 ? `Indexing ${label0}…` : "Building display mesh…", f));
         let label = label0, k = 2; while (S.d3.has(label)) label = `${label0} (${k++})`;
         S.d3.set(label, { d, mesh, system: S.settings.defsys }); added.push(label);
         const notes = [...(d.warnings || []), ...(d.skipped && d.skipped.length ? [`not read yet: ${d.skipped.join(", ")}`] : [])];
@@ -1449,19 +1664,19 @@
   }
   const d3cur = () => { const vp = D3S.vps[D3S.active]; return vp && vp.label ? S.d3.get(vp.label) : null; };
   const d3vp = () => D3S.vps[D3S.active];
-  function d3Style() {
+  function d3Style(L = D3S) {
     const dark = document.body.classList.contains("theme-dark");
     // default: blue-grey gradient as in CAE post-processors (darker in the dark theme)
     let bg = dark ? [0.059, 0.071, 0.09] : [0.149, 0.188, 0.239], bg2 = dark ? [0.165, 0.2, 0.251] : [0.365, 0.424, 0.51];
-    if (D3S.bg === "white") { bg = [1, 1, 1]; bg2 = null; } else if (D3S.bg === "black") { bg = [0, 0, 0]; bg2 = null; }
-    else if (D3S.bg === "custom") { bg = hexRGB(D3S.bgc).map((v) => v / 255); bg2 = null; }
+    if (L.bg === "white") { bg = [1, 1, 1]; bg2 = null; } else if (L.bg === "black") { bg = [0, 0, 0]; bg2 = null; }
+    else if (L.bg === "custom") { bg = hexRGB(L.bgc).map((v) => v / 255); bg2 = null; }
     const mid = bg2 ? bg.map((v, k) => (v + bg2[k]) / 2) : bg, lum = 0.3 * mid[0] + 0.59 * mid[1] + 0.11 * mid[2], darkBg = lum < 0.5;
     return { bg, bg2, halo: darkBg ? "rgba(10,14,20,.85)" : "rgba(255,255,255,.85)", fg: darkBg ? "#e6edf7" : "#1b2433", mute: darkBg ? "#9aa8bd" : "#5b6678", edge: darkBg ? [0.04, 0.05, 0.08] : [0.12, 0.14, 0.18], accent: getComputedStyle(document.body).getPropertyValue("--acc").trim() || "#1c7ed6" };
   }
-  function d3Fmt(v) {
+  function d3Fmt(v, L = D3S) {
     const a = Math.abs(v);
-    if (D3S.fmt === "fixed") return v.toFixed(D3S.dec);
-    if (D3S.fmt === "sci") return a === 0 ? "0" : v.toExponential(D3S.dec);
+    if (L.fmt === "fixed") return v.toFixed(L.dec);
+    if (L.fmt === "sci") return a === 0 ? "0" : v.toExponential(L.dec);
     if (a === 0) return "0"; return a < 1e-3 || a >= 1e5 ? v.toExponential(3) : (+v.toPrecision(4)).toString();
   }
   /** (re)build the view grid for a layout; keeps existing views */
@@ -1554,6 +1769,15 @@
     for (let i = 0; i < times.length; i++) { const dd = Math.abs(times[i] * k - tSI); if (dd < bd) { bd = dd; best = i; } }
     return best;
   }
+  /** put state s of result res into view v; returns the per-state data */
+  async function d3LoadState(v, r, res, s, layer) {
+    const d = r.d, has = d.states.length > 0;
+    const X = has ? await d.coords(s) : d.X0;
+    const nodeVals = has && res.loc === "node" ? await d.nodeScalar(s, res.key) : null;
+    const vals = has && res.loc === "elem" ? await d.elemScalar(s, res.key, layer) : null;
+    const alive = has ? await d.alive(s) : null;
+    return { has, X, nodeVals, vals, alive, apply: () => { v.mode = res.loc === "part" ? 0 : res.loc === "node" ? 2 : 1; v.setNodes(X, nodeVals); v.setElems(vals, alive); v.unit = d3Unit(r, res); } };
+  }
   function d3Res(r) { return r.d.results().find((x) => x.key === D3S.key) || { key: "part", loc: "part", label: "Part colours" }; }
   /** load the current state/result into every view and set ranges */
   async function d3Update() {
@@ -1569,16 +1793,10 @@
         if (!vp.label || !vp.view) continue;
         const r = S.d3.get(vp.label), d = r.d; if (!r) continue;
         if (vp !== act) vp.s = D3S.linkTime && d.states.length && d.kind !== "nastran" && ra.d.kind !== "nastran" ? nearestState(d.times, tSI, r.system) : Math.min(vp.s, Math.max(0, d.states.length - 1));
-        const res = d3Res(r), s = vp.s, has = d.states.length > 0;
-        const X = has ? await d.coords(s) : d.X0;
-        const nodeVals = has && res.loc === "node" ? await d.nodeScalar(s, res.key) : null;
-        const vals = has && res.loc === "elem" ? await d.elemScalar(s, res.key, D3S.layer) : null;
-        const alive = has ? await d.alive(s) : null;
+        const res = d3Res(r), s = vp.s, st = await d3LoadState(vp.view, r, res, s, D3S.layer);
         if (tok !== D3S.token) return;
-        const v = vp.view;
-        v.mode = res.loc === "part" ? 0 : res.loc === "node" ? 2 : 1;
-        v.setNodes(X, nodeVals); v.setElems(vals, alive); v.unit = d3Unit(r, res);
-        loaded.push({ vp, r, res, s, has });
+        st.apply();
+        loaded.push({ vp, r, res, s, has: st.has });
       }
       // ranges (in each model's own units, compared through SI)
       const auto = loaded.map((L) => (L.vp.view.mode ? L.vp.view.autoRange() : null));
@@ -1832,14 +2050,30 @@
     if (he) he.onclick = () => d3History(vp, { elem: hit.g }, res, `${tname} ${hit.id} ${res.label}`);
     if (hn) hn.onclick = () => { const rr = res.loc === "node" ? res : d.results().find((x) => x.key === "disp"); d3History(vp, { node: n }, rr, `Node ${d.nodeIds[n]} ${rr.label}`); };
   }
+  /** history of one node or element of a 3D result as a curve, with its recipe (entity by user ID) */
+  async function d3HistCurve(label, target, res, layer, name, onProgress = () => {}) {
+    const r = S.d3.get(label), d = r.d, lay = res.layered && target.elem != null ? layer : null;
+    const y = await d.history(target, res.key, lay || "max", onProgress);
+    const tS = U.toSI(r.system, U.D.time), dim = res.key === "thkp" ? U.D.none : U.D[res.dim] || U.D.none, yS = res.key === "thkp" ? 1 : U.toSI(r.system, dim);
+    const c = new BV.Curve(Array.from(d.times, (t) => t * tS), Array.from(y, (v) => v * yS), {
+      name: `${S.d3.size > 1 ? `${label}: ` : ""}${name}${lay ? ` (${lay})` : ""}`, xdim: U.D.time, ydim: dim, source: `d3plot ${label}`, yq: res.key === "thkp" ? "Thickness change %" : res.label });
+    const info = target.elem != null ? d.elemInfo(target.elem) : null;
+    c.recipe = { k: "d3h", run: label, key: res.key, layer: lay, name, ...(info ? { elem: info.id, etype: info.type } : { node: d.nodeIds[target.node] }) };
+    return c;
+  }
+  /** user ID → index in a model (cached on the model) */
+  function d3Index(d, r) {
+    if (r.node != null) {
+      if (!d._nidx) { d._nidx = new Map(); d.nodeIds.forEach((id, i) => d._nidx.set(id, i)); }
+      const i = d._nidx.get(r.node); if (i == null) throw new Error(`no node ${r.node}`); return { node: i };
+    }
+    if (!d._eidx) { d._eidx = new Map(); for (let g = 0; g < d.nElem; g++) { const e = d.elemInfo(g); if (e && !d._eidx.has(`${e.type}:${e.id}`)) d._eidx.set(`${e.type}:${e.id}`, g); } }
+    const g = d._eidx.get(`${r.etype}:${r.elem}`); if (g == null) throw new Error(`no ${r.etype} element ${r.elem}`); return { elem: g };
+  }
   async function d3History(vp, target, res, name) {
-    const r = S.d3.get(vp.label), d = r.d;
     busy(true, "Reading history…", 0.05);
     try {
-      const y = await d.history(target, res.key, D3S.layer, (f) => busy(true, "Reading history…", f));
-      const tS = U.toSI(r.system, U.D.time), dim = res.key === "thkp" ? U.D.none : U.D[res.dim] || U.D.none, yS = res.key === "thkp" ? 1 : U.toSI(r.system, dim);
-      const c = new BV.Curve(Array.from(d.times, (t) => t * tS), Array.from(y, (v) => v * yS), {
-        name: `${S.d3.size > 1 ? `${vp.label}: ` : ""}${name}${res.layered && target.elem != null ? ` (${D3S.layer})` : ""}`, xdim: U.D.time, ydim: dim, source: `d3plot ${vp.label}`, yq: res.key === "thkp" ? "Thickness change %" : res.label });
+      const c = await d3HistCurve(vp.label, target, res, D3S.layer, name, (f) => busy(true, "Reading history…", f));
       addCurve(c); renderCurves(); refreshPlot();
       status(`Added “${c.name}” to ${page().title} – open its tab to see it`);
     } catch (e) { status(`History: ${e.message}`, "err"); }
@@ -2093,9 +2327,10 @@
     $("#bt-dir").onchange = (e) => { BT.files = [...e.target.files]; BT.groups = batchGroups(BT.files); e.target.value = ""; renderBatchRuns(); };
     $("#bt-pick").onclick = () => $("#bt-dir").click();
     $("#bt-run").onclick = startBatch; $("#bt-close").onclick = () => $("#batchdlg").close();
-    $("#bt-sessfile").onchange = async (e) => {   // a session remembers the unit system of its runs
-      try { const sy = Object.values(JSON.parse(await e.target.files[0].text()).systems || {})[0]; if (sy && U.SYSTEMS.some((q) => q.key === sy)) $("#bt-sys").value = sy; } catch {}
+    $("#bt-sessfile").onchange = async (e) => {   // a session remembers the unit system of its runs and its 3D view
+      try { const j = JSON.parse(await e.target.files[0].text()), sy = Object.values(j.systems || {})[0]; if (sy && U.SYSTEMS.some((q) => q.key === sy)) $("#bt-sys").value = sy; batchD3Info(j.d3 || null); } catch {}
     };
+    $("#bt-src-cur").addEventListener("change", () => batchD3Info(d3Setup()));
     $("#bt-src-file").onchange = $("#bt-src-cur").onchange = () => ($("#bt-sessfile").disabled = !$("#bt-src-file").checked);
     $("#ab-close").onclick = () => $("#aboutdlg").close();
 
@@ -2335,7 +2570,7 @@
     return outF;
   }
 
-  Object.assign(S, { runBatch, batchGroups, BT, sessionObject, ZipSink, evalRecipe, openRuns, groupFiles, selectComp, plotSelected, applyMath, applyFilter, resetFilter, showStats, showCrush, newPage, showPage, showView,
+  Object.assign(S, { runBatch, batchGroups, BT, loadModel, d3Setup, d3History, sessionObject, ZipSink, evalRecipe, openRuns, groupFiles, selectComp, plotSelected, applyMath, applyFilter, resetFilter, showStats, showCrush, newPage, showPage, showView,
     page, panel, selected, renderCurves, refreshPlot, addCurve, setLayout, setMode, openAxes, applyAxes, openStyle, setStyle, styleOf, setStyleOf,
     buildReport, previewReport, generateReport, generatePPTX, renderPageAt, openD3, d3Assign, d3Layout, d3Update, d3Step, D3S, d3Snapshot, applyFringe, openFringe, addAttachments, saveSession, loadSession, pagePNG, plotEvidence, unitFor, renderSide, activeCurve });
   document.addEventListener("DOMContentLoaded", init);
